@@ -14,7 +14,7 @@ The local Zen mod controls the compact address bar, toast placement, page edges,
 Run the commands from this folder with Python 3.9 or later. `chrome.css` here is the source. For an existing manual install, run `./zen-layout status` to see which profile the command will use and whether its installed CSS matches. Run `./zen-layout apply` once with matching files to establish the first revision before editing.
 
 ```sh
-./zen-layout check
+./zen-layout check --quick
 ./zen-layout apply
 ```
 
@@ -24,17 +24,23 @@ Pass `--profile "/path/to/profile"` to `status`, `apply`, or `rollback` to choos
 
 ## Verify
 
+`./zen-layout check --quick` opens a disposable Zen window, verifies that Zen loaded the current revision, and checks toolbar position, page bounds, and sidebar motion with the expanded sidebar and bookmarks visible. Use it while iterating on an edit.
+
 `./zen-layout check` opens a disposable Zen window, temporarily enters macOS fullscreen, and closes that instance when finished. It records motion for the expanded sidebar and icon rail with bookmarks hidden and visible, checks that hover keeps the page fixed, and samples two workspace gradients over contrasting page colors in windowed and fullscreen modes. It exits with a nonzero status if a check fails.
 
 For changes to sidebar paint, capture a baseline file before editing and compare the toolbar with it:
 
 ```sh
-cp chrome.css /tmp/zen-layout-before.css
+git show HEAD:chrome.css > /tmp/zen-layout-before.css
 # Edit chrome.css.
 ./zen-layout check --baseline /tmp/zen-layout-before.css --report /tmp/zen-layout-results.json
 ```
 
 The report includes frame measurements and sampled colors. Use a baseline with the same toolbar dimensions for paint comparisons. Run the checker while the Mac is unlocked so the disposable window can paint its animation frames.
+
+## Local history
+
+Commit working changes from this folder after checking them. The Git history tracks the stylesheet, mod metadata, tooling, and docs. Zen profiles, deployment backups, and the pre-migration checkpoint live outside this repository.
 
 ## Rollback
 

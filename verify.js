@@ -90,7 +90,15 @@ async (operation, ...args) => {
     }
     await wait(250);
     gZenMods.triggerModsUpdate();
-    await wait(300);
+    const [revision] = args;
+    if (revision) {
+      await until(
+        () => getComputedStyle(root).getPropertyValue("--zen-layout-tweaks-revision").trim() === revision,
+        "Zen did not load the stylesheet under test",
+      );
+    } else {
+      await wait(300);
+    }
     return {profile: PathUtils.profileDir, ...measure()};
   }
   if (operation === "theme") {

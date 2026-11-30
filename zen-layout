@@ -42,10 +42,13 @@ def stylesheet(profile):
     return profile / "chrome" / "zen-themes" / MOD_ID / "chrome.css"
 
 
+def revision(source):
+    return "sha256-" + digest(source)
+
+
 def deployment(source):
     # Include a revision property that can be inspected in the browser.
-    tag = "sha256-" + digest(source)
-    return source + f"\n:root {{ {MARKER}: {tag} !important; }}\n".encode()
+    return source + f"\n:root {{ {MARKER}: {revision(source)} !important; }}\n".encode()
 
 
 def atomic_write(path, data):
@@ -182,13 +185,16 @@ def main():
             command.add_argument("--expect-installed", metavar="SHA256", help="Approve replacing these exact installed bytes")
     check = sub.add_parser("check", help="Run layout checks in a temporary profile")
     check.add_argument("--zen", type=Path, default=Path("/Applications/Zen Browser.app/Contents/MacOS/zen"))
-    check.add_argument("--baseline", type=Path, help="Previous mod stylesheet for before/after toolbar paint checks")
+    mode = check.add_mutually_exclusive_group()
+    mode.add_argument("--quick", action="store_true", help="Check loading and sidebar geometry in one windowed layout")
+    mode.add_argument("--baseline", type=Path, help="Previous mod stylesheet for before/after toolbar paint checks")
     check.add_argument("--report", type=Path, help="Save detailed measurements as JSON")
     args = parser.parse_args()
 
     if args.action == "check":
         from verify import run
-        return run(args.zen, args.baseline, args.report)
+        source = SOURCE.read_bytes()
+        return run(args.zen, deployment(source), revision(source), args.baseline, args.report, quick=args.quick)
 
     profile = resolve_profile(args.profile)
     print(f"Profile: {profile}", flush=True)

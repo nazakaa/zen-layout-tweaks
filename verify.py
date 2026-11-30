@@ -167,8 +167,10 @@ def check_geometry(samples, bookmarks):
         errors.append("Compact Mode command did not complete in both directions.")
     if max(abs(dock["sidebar"][1] - expected_top), abs(opened["sidebar"][1] - expected_top)) > 1:
         errors.append("Docked and floating sidebars must start below the toolbar/bookmarks.")
-    if maximum_delta(dock["toolbar"], opened["toolbar"]) > 1:
-        errors.append("Toolbar geometry changed between docked and floating.")
+    if min(dock["toolbar"][2:]) <= 0:
+        errors.append("The toolbar is hidden.")
+    elif any(maximum_delta(dock["toolbar"], f["toolbar"]) > 1 for f in collapse + show + hide + expand):
+        errors.append("Toolbar geometry changed while toggling or hovering the sidebar.")
     if any(maximum_delta(compact["page"], f["page"]) > 1 for f in show + hide):
         errors.append("Page bounds shifted during sidebar hover.")
     if not any(2 < visible_width(f) < visible_width(opened) - 2 for f in show + hide):
@@ -211,18 +213,20 @@ def check_paint(docked, floating, contrasting):
     return errors
 
 
-def collect(browser, geometry):
+def collect(browser, geometry, *, quick=False, revision=None):
     result = {"version": browser.version, "cases": {}, "errors": []}
-    browser.probe("ready")
+    browser.probe("ready", revision)
     browser.page(PAGE_COLORS[0])
     if geometry:
-        for expanded in (False, True):
-            for visible in (False, True):
-                name = f"{'expanded sidebar' if expanded else 'icon rail'}, bookmarks {'visible' if visible else 'hidden'}"
-                frames = browser.probe("geometry", visible, expanded)
-                result["cases"][name] = frames
-                result["errors"].extend(f"{name}: {error}" for error in check_geometry(frames, visible))
-                print(f"Measured {name}.", flush=True)
+        layouts = ((True, True),) if quick else ((False, False), (False, True), (True, False), (True, True))
+        for expanded, visible in layouts:
+            name = f"{'expanded sidebar' if expanded else 'icon rail'}, bookmarks {'visible' if visible else 'hidden'}"
+            frames = browser.probe("geometry", visible, expanded)
+            result["cases"][name] = frames
+            result["errors"].extend(f"{name}: {error}" for error in check_geometry(frames, visible))
+            print(f"Measured {name}.", flush=True)
+    if quick:
+        return result
     for theme, colors in THEMES.items():
         gradient = browser.probe("theme", colors)
         if "gradient(" not in gradient:
@@ -244,7 +248,7 @@ def collect(browser, geometry):
     return result
 
 
-def run_in_profile(zen, css, geometry):
+def run_in_profile(zen, css, geometry, *, quick=False, revision=None):
     with tempfile.TemporaryDirectory(prefix="zen-layout-check-") as tmp:
         root = Path(tmp).resolve()
         profile = root / "profile"
@@ -261,7 +265,7 @@ def run_in_profile(zen, css, geometry):
             browser = None
             try:
                 browser = Browser(process, profile, port)
-                return collect(browser, geometry)
+                return collect(browser, geometry, quick=quick, revision=revision)
             except (OSError, ValueError, RuntimeError):
                 log.seek(0)
                 print("\n".join(log.read().splitlines()[-8:]))
@@ -278,10 +282,9 @@ def run_in_profile(zen, css, geometry):
                         process.wait()
 
 
-def run(zen, baseline, report):
-    source = (HERE / "chrome.css").read_bytes()
+def run(zen, source, revision, baseline, report, *, quick=False):
     baseline_css = baseline.read_bytes() if baseline else None
-    current = run_in_profile(zen, source, geometry=True)
+    current = run_in_profile(zen, source, geometry=True, quick=quick, revision=revision)
     output = {"current": current}
     if baseline_css is not None:
         prior = run_in_profile(zen, baseline_css, geometry=False)
@@ -299,5 +302,6 @@ def run(zen, baseline, report):
     if errors:
         print("\n".join(f"FAIL {error}" for error in errors))
         return 1
-    print(f"Layout checks passed in Zen {current['version']}.")
+    label = "Quick layout check" if quick else "Layout checks"
+    print(f"{label} passed in Zen {current['version']}.")
     return 0

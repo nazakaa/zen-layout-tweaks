@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Apply and verify the Zen Layout Tweaks stylesheet on macOS."""
+
+import argparse
+import configparser
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = Path(__file__).resolve().parent
+SOURCE = HERE / "chrome.css"
+MOD_ID = json.loads((HERE / "theme.json").read_text())["id"]
+PREFS = Path.home() / "Library/Application Support/zen/profiles.ini"
+MARKER = "--zen-layout-tweaks-revision"
+sys.dont_write_bytecode = True
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def resolve_profile(explicit=None):
+    if explicit:
+        return Path(explicit).expanduser().resolve(strict=True)
+    ini = configparser.ConfigParser(interpolation=None)
+    with PREFS.open() as stream:
+        ini.read_file(stream)
+    defaults = {ini[s]["Default"] for s in ini if s.startswith("Install") and "Default" in ini[s]}
+    if len(defaults) != 1:
+        raise ValueError("Zen has no unique install default. Pass --profile with the profile directory.")
+    return (PREFS.parent / defaults.pop()).resolve(strict=True)
+
+
+def stylesheet(profile):
+    return profile / "chrome" / "zen-themes" / MOD_ID / "chrome.css"
+
+
+def deployment(source):
+    # Include a revision property that can be inspected in the browser.
+    tag = "sha256-" + digest(source)
+    return source + f"\n:root {{ {MARKER}: {tag} !important; }}\n".encode()
+
+
+def atomic_write(path, data):
+    mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o600
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", delete=False) as out:
+        pending = Path(out.name)
+        try:
+            os.fchmod(out.fileno(), mode)
+            out.write(data)
+            out.flush()
+            os.fsync(out.fileno())
+            os.replace(pending, path)
+        finally:
+            pending.unlink(missing_ok=True)
+
+
+def assert_enabled(profile):
+    entry = json.loads((profile / "zen-themes.json").read_bytes()).get(MOD_ID)
+    if not entry or not entry.get("enabled", True):
+        raise ValueError("Enable the installed Zen Layout Tweaks mod in the target profile first.")
+
+
+def stage(profile, rollback=False, expected=None):
+    """Stage under a per-profile lock. Return the resulting bytes and backup directory."""
+    assert_enabled(profile)
+    target = stylesheet(profile)
+    workspace = SOURCE.read_bytes()
+    deployed = deployment(workspace)
+    data = target.read_bytes()
+    current = digest(data)
+    directory = target.parent / ".zen-layout-tweaks"
+    directory.mkdir(exist_ok=True)
+    with (directory / "lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        state_file = directory / "state.json"
+        state = json.loads(state_file.read_bytes()) if state_file.exists() else {}
+        if target.read_bytes() != data:
+            raise ValueError("Installed CSS changed during staging. Run status and retry.")
+        if expected is not None and expected != current:
+            raise ValueError(f"Expected installed SHA-256 {expected}. Found {current}.")
+        if not rollback and data == deployed and state.get("operation") == "apply":
+            return data, directory
+        if rollback and current == state.get("after") and state.get("operation") == "rollback":
+            return data, directory
+        if rollback:
+            if current != state.get("after"):
+                raise ValueError("Installed CSS differs from the recorded deployment. Rollback stopped.")
+            backup = directory / (state["before"] + ".css")
+            replacement = backup.read_bytes()
+            if digest(replacement) != state["before"]:
+                raise ValueError(f"Backup has changed: {backup}")
+        else:
+            if data != workspace and current not in (state.get("before"), state.get("after"), expected):
+                raise ValueError(
+                    f"Installed CSS differs from the workspace or prior deployment ({current}). "
+                    "Review it via status. If those are the bytes you intend to replace, pass "
+                    "--expect-installed with that SHA-256."
+                )
+            replacement = deployed
+
+        backup = directory / (current + ".css")
+        if not backup.exists():
+            atomic_write(backup, data)
+        if backup.read_bytes() != data or target.read_bytes() != data:
+            raise ValueError("Backup or installed CSS changed during staging.")
+        # Write the two known hashes before replacing CSS so an interrupted apply can be retried.
+        next_state = {
+            "before": current,
+            "after": digest(replacement),
+            "operation": "rollback" if rollback else "apply",
+        }
+        atomic_write(state_file, json.dumps(next_state).encode())
+        atomic_write(target, replacement)
+    return replacement, directory
+
+
+def profile_pid(profile):
+    lock_file = profile / ".parentlock"
+    owners = subprocess.run(
+        ["/usr/sbin/lsof", "-a", "-t", str(lock_file)],
+        capture_output=True, text=True, timeout=5,
+    ).stdout.split()
+    if len(owners) != 1 or not owners[0].isdigit():
+        raise ValueError("Open the target Zen profile, then run this command again.")
+    return owners[0]
+
+
+def sheet_stamp(generated):
+    try:
+        details = generated.stat()
+    except FileNotFoundError:
+        return None
+    return details.st_ino, details.st_mtime_ns
+
+
+def apply_live(profile, rollback, expected, timeout):
+    pid = profile_pid(profile)
+    directory = stylesheet(profile).parent / ".zen-layout-tweaks"
+    directory.mkdir(exist_ok=True)
+    with (directory / "reload.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError("Another stylesheet reload is in progress for this profile.") from None
+        data, backups = stage(profile, rollback, expected)
+        print(f"Staged stylesheet. Backups: {backups}", flush=True)
+        generated = profile / "chrome/zen-themes.css"
+        stamp = sheet_stamp(generated)
+        deadline = time.monotonic() + timeout
+        try:
+            subprocess.run(["/usr/bin/swift", str(HERE / "reload.swift"), pid], check=True, timeout=timeout)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            raise RuntimeError("CSS was staged. Run the same command again to retry the reload.") from None
+        while time.monotonic() < deadline:
+            if stylesheet(profile).read_bytes() != data:
+                raise ValueError("The installed stylesheet changed during the reload.")
+            current = sheet_stamp(generated)
+            if current is not None and current != stamp and data in generated.read_bytes():
+                print("Zen reloaded the mod and regenerated its stylesheet.")
+                return
+            time.sleep(0.1)
+        raise RuntimeError("Zen did not regenerate the expected CSS. Run the same command again to retry.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    for name in ("status", "apply", "rollback"):
+        command = sub.add_parser(name)
+        command.add_argument("--profile", type=Path, help="Zen profile directory (default: install default)")
+        if name != "status":
+            command.add_argument("--timeout", type=int, default=30, help="Seconds to wait for Zen (default: 30)")
+        if name == "apply":
+            command.add_argument("--expect-installed", metavar="SHA256", help="Approve replacing these exact installed bytes")
+    check = sub.add_parser("check", help="Run layout checks in a temporary profile")
+    check.add_argument("--zen", type=Path, default=Path("/Applications/Zen Browser.app/Contents/MacOS/zen"))
+    check.add_argument("--baseline", type=Path, help="Previous mod stylesheet for before/after toolbar paint checks")
+    check.add_argument("--report", type=Path, help="Save detailed measurements as JSON")
+    args = parser.parse_args()
+
+    if args.action == "check":
+        from verify import run
+        return run(args.zen, args.baseline, args.report)
+
+    profile = resolve_profile(args.profile)
+    print(f"Profile: {profile}", flush=True)
+    if args.action == "status":
+        source = SOURCE.read_bytes()
+        target = stylesheet(profile)
+        installed = target.read_bytes()
+        print(f"Installed stylesheet: {target}")
+        print(f"Matches workspace: {installed in (source, deployment(source))}")
+        print(f"Installed SHA-256: {digest(installed)}")
+        print(f"Workspace SHA-256: {digest(source)}")
+        return 0
+    if args.timeout < 1:
+        parser.error("--timeout must be positive")
+    apply_live(profile, args.action == "rollback", getattr(args, "expect_installed", None), args.timeout)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except (OSError, ValueError, RuntimeError) as error:
+        print(f"zen-layout: {error}", file=sys.stderr)
+        sys.exit(1)

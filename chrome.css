@@ -1,0 +1,543 @@
+/* Hides the container info in url-bar */
+#urlbar #userContext-label {
+  display: none !important;
+}
+#urlbar #userContext-indicator {
+  display: none !important;
+}
+#urlbar #userContext-icons {
+  display: none !important;
+}
+
+/*  */
+#tabbrowser-tabpanels > hbox {
+  margin: 0px !important;
+}
+
+#tabbrowser-tabpanels {
+  padding: 0px !important;
+}
+
+#tabbrowser-tabbox {
+  padding: 0px !important;
+}
+
+/* Keep the main page flush in both docked and compact layouts. */
+:root:not([inDOMFullscreen="true"], [popup-window]) {
+  #zen-tabbox-wrapper {
+    margin: 0 !important;
+  }
+
+  #tabbrowser-tabbox #tabbrowser-tabpanels:not([zen-split-view="true"]) {
+    .browserSidebarContainer:not(.zen-glance-overlay) {
+      border-radius: 0 !important;
+      box-shadow: none !important;
+
+      &::after {
+        content: none !important;
+      }
+    }
+  }
+}
+
+/* Animate the overlay's reveal independently of Zen's docked sidebar transition. */
+@property --zen-compact-sidebar-reveal {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@media (-moz-pref("zen.view.compact.hide-tabbar")) and (prefers-reduced-motion: no-preference) {
+  :root[zen-compact-mode="true"]:not([customizing], [inDOMFullscreen="true"], [zen-compact-animating], [zen-single-toolbar="true"]) {
+    #navigator-toolbox:not([animate="true"]) {
+      translate: calc((1 - var(--zen-compact-sidebar-reveal)) * var(--zen-compact-hidden-translate)) !important;
+      transition: --zen-compact-sidebar-reveal 200ms cubic-bezier(0.4, 0, 0.2, 1) !important;
+
+      #titlebar {
+        /* Opaque for the whole slide, then clear on the parked frame.
+           Zen still leaves 1px on screen for hit-testing, and a visibility
+           transition was holding that sliver after the compact toggle. */
+        opacity: clamp(0, var(--zen-compact-sidebar-reveal) * 1000, 1) !important;
+        visibility: visible !important;
+        transition: none !important;
+      }
+    }
+
+    &:not([supress-primary-adjustment="true"]) {
+      #navigator-toolbox:is([zen-has-hover], [zen-user-show], [zen-has-empty-tab], [flash-popup],
+        [has-popup-menu], [movingtab], [zen-compact-mode-active]),
+      &[zen-renaming-tab="true"] #navigator-toolbox {
+        --zen-compact-sidebar-reveal: 1;
+      }
+    }
+  }
+}
+
+@media (-moz-pref("zen.view.compact.hide-tabbar")) and (not -moz-pref("zen.view.compact.hide-toolbar")) {
+  :root[zen-compact-mode="true"][zen-no-padding="true"][zen-sidebar-expanded="true"]:not([customizing], [inDOMFullscreen="true"], [zen-single-toolbar="true"]) {
+    &:not([zen-compact-animating]) #navigator-toolbox:not([animate="true"]) > #titlebar {
+      width: var(--zen-sidebar-width) !important;
+      min-width: min(var(--zen-toolbox-min-width), var(--zen-sidebar-width)) !important;
+    }
+
+    &[zen-compact-animating="true"]:not([zen-right-side="true"])
+      #navigator-toolbox[animate="true"] {
+      transition: none !important;
+
+      > #titlebar:not([hidden]) {
+        margin-top: 0 !important;
+      }
+    }
+  }
+
+  /* Keep the collapsed icon rail the same size as its docked box. */
+  :root[zen-compact-mode="true"][zen-no-padding="true"]:not([zen-sidebar-expanded="true"]):not([customizing], [inDOMFullscreen="true"], [zen-single-toolbar="true"]) {
+    --zen-collapsed-rail-width: calc(var(--tab-min-width) + 2 * var(--zen-toolbox-padding));
+
+    &:not([zen-compact-animating]) #navigator-toolbox:not([animate="true"]),
+    &[zen-compact-animating="true"] #navigator-toolbox[animate="true"] {
+      --zen-toolbox-max-width: var(--zen-collapsed-rail-width) !important;
+      width: var(--zen-collapsed-rail-width) !important;
+      min-width: var(--zen-collapsed-rail-width) !important;
+      max-width: var(--zen-collapsed-rail-width) !important;
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+      bottom: 0 !important;
+
+      > #titlebar {
+        width: var(--zen-collapsed-rail-width) !important;
+        min-width: var(--zen-collapsed-rail-width) !important;
+        max-width: var(--zen-collapsed-rail-width) !important;
+      }
+    }
+
+    &[zen-compact-animating="true"] #navigator-toolbox[animate="true"] {
+      transition: none !important;
+
+      > #titlebar:not([hidden]) {
+        margin-top: 0 !important;
+      }
+    }
+  }
+}
+
+/* Back the floating sidebar with a copy of Zen's live workspace background. */
+@media (-moz-pref("zen.view.compact.hide-tabbar")) {
+  :root[zen-compact-mode="true"]:not([customizing], [inDOMFullscreen="true"], [popup-window], [zen-single-toolbar="true"]) {
+    #navigator-toolbox {
+      isolation: isolate;
+    }
+
+    #navigator-toolbox > #titlebar {
+      position: relative;
+    }
+
+    #navigator-toolbox #zen-toolbar-background {
+      top: 0 !important;
+      right: 0 !important;
+      bottom: calc(var(--zen-toolbox-padding) * -1) !important;
+      left: 0 !important;
+      width: auto !important;
+      height: auto !important;
+      background-color: light-dark(Canvas, rgb(32, 32, 32)) !important;
+      background-image: -moz-element(#zen-browser-background) !important;
+      background-position: left 0 top calc(-1 * var(--zen-toolbar-height-with-bookmarks)) !important;
+      background-repeat: no-repeat !important;
+    }
+
+    &[zen-right-side="true"] #navigator-toolbox #zen-toolbar-background {
+      background-position-x: right !important;
+    }
+
+    #navigator-toolbox #zen-toolbar-background::before,
+    #navigator-toolbox #zen-toolbar-background::after,
+    #navigator-toolbox #zen-toolbar-background .zen-browser-grain {
+      display: none !important;
+    }
+  }
+}
+
+/* Compact sidebar sits on the window edges, with no divider facing the page. */
+:root[zen-compact-mode="true"]:not([customizing], [inDOMFullscreen="true"], [zen-single-toolbar="true"]) {
+  #navigator-toolbox {
+    --zen-compact-float: 0px !important;
+    background: transparent !important;
+  }
+
+  #navigator-toolbox:not([animate="true"]) {
+    bottom: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  &:not([zen-right-side="true"]) #navigator-toolbox:not([animate="true"]) {
+    left: 0 !important;
+  }
+
+  &:not([customizing], [inDOMFullscreen="true"], [zen-single-toolbar="true"]) #navigator-toolbox[zen-user-show="true"]:not([animate="true"]) {
+    translate: none !important;
+  }
+
+  &[zen-right-side="true"] #navigator-toolbox:not([animate="true"]) {
+    right: 0 !important;
+  }
+
+  #navigator-toolbox,
+  #navigator-toolbox .zen-toolbar-background,
+  #navigator-toolbox .zen-toolbar-background::before,
+  #navigator-toolbox .zen-toolbar-background::after {
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+    backdrop-filter: none !important;
+  }
+
+  /* Collapsed, Zen leaves 1px of the sidebar on screen. Keep that sliver clear. */
+  &:not([zen-renaming-tab="true"]) #navigator-toolbox:not(:is([zen-has-hover], [zen-user-show], [zen-has-empty-tab], [flash-popup], [has-popup-menu], [movingtab], [zen-compact-mode-active])),
+  &:not([zen-renaming-tab="true"]) #navigator-toolbox:not(:is([zen-has-hover], [zen-user-show], [zen-has-empty-tab], [flash-popup], [has-popup-menu], [movingtab], [zen-compact-mode-active])) .zen-toolbar-background,
+  &:not([zen-renaming-tab="true"]) #navigator-toolbox:not(:is([zen-has-hover], [zen-user-show], [zen-has-empty-tab], [flash-popup], [has-popup-menu], [movingtab], [zen-compact-mode-active])) .zen-toolbar-background::before,
+  &:not([zen-renaming-tab="true"]) #navigator-toolbox:not(:is([zen-has-hover], [zen-user-show], [zen-has-empty-tab], [flash-popup], [has-popup-menu], [movingtab], [zen-compact-mode-active])) .zen-toolbar-background::after {
+    background: transparent !important;
+  }
+
+  &:has(#navigator-toolbox) #zen-tabbox-wrapper {
+    position: relative !important;
+    inset: auto !important;
+    left: auto !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: auto !important;
+    width: auto !important;
+    clip-path: none !important;
+  }
+
+}
+
+/* Keep the address bar across the whole window, above the tab sidebar. */
+:root:not([inDOMFullscreen="true"], [customizing], [zen-single-toolbar="true"], [popup-window]) {
+  --zen-toolbar-height: 36px !important;
+
+  #browser {
+    display: grid !important;
+    position: relative !important;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    min-width: 0;
+    min-height: 0;
+  }
+
+  #zen-browser-background {
+    position: absolute !important;
+    grid-column: 1 / -1;
+    grid-row: 1 / -1;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  #zen-appcontent-wrapper {
+    display: contents !important;
+  }
+
+  /* Give Zen a box to slide aside while the Library is open. */
+  #browser:has(> zen-library[open]) > #zen-appcontent-wrapper {
+    display: grid !important;
+    grid-column: 1 / -1;
+    grid-row: 1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+  }
+
+  #zen-appcontent-navbar-wrapper {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: 100% !important;
+    z-index: 4;
+  }
+
+  #navigator-toolbox {
+    grid-column: 1;
+    grid-row: 2;
+    height: 100% !important;
+    min-height: 0;
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+
+    > #titlebar {
+      margin-top: 0 !important;
+      padding-top: 0 !important;
+    }
+
+    /* The old window-button row. The toolbar already occupies that band. */
+    > #zen-sidebar-top-buttons {
+      height: 0 !important;
+      min-height: 0 !important;
+      max-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+    }
+  }
+
+  /* Anchor the floating sidebar to the same grid row as the docked sidebar. */
+  @media -moz-pref("zen.view.compact.hide-tabbar") or -moz-pref("zen.view.use-single-toolbar") {
+    &[zen-compact-mode="true"] #browser > #navigator-toolbox:not([animate="true"]) {
+      position: absolute !important;
+      grid-column: 1 / -1 !important;
+      top: 0 !important;
+      height: 100% !important;
+    }
+  }
+
+  &[zen-compact-mode="true"] #navigator-toolbox:not([animate="true"]) {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+
+    > #titlebar {
+      padding-top: 0 !important;
+      margin-top: 0 !important;
+    }
+  }
+
+  /* Keep the toolbar's left inset equal to the menu icon's right inset. */
+  #zen-appcontent-navbar-wrapper #nav-bar {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding-left: 13px !important;
+
+    /* Keep the 32px field centered in the shorter toolbar. */
+    #urlbar-container {
+      --urlbar-container-padding-block: 1px;
+      min-height: 0 !important;
+    }
+  }
+
+  #zen-tabbox-wrapper {
+    grid-column: 2 !important;
+    grid-row: 2;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  &[zen-right-side="true"] #navigator-toolbox {
+    grid-column: 2 !important;
+  }
+
+  &[zen-right-side="true"] #zen-tabbox-wrapper {
+    grid-column: 1 !important;
+  }
+
+  /* In flow, beside the page. Width changes snap so the unpainted strip does not linger. */
+  &:not([zen-compact-mode="true"]) #navigator-toolbox {
+    position: relative !important;
+    inset: auto !important;
+    top: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    height: 100% !important;
+    background: transparent !important;
+    transition: none !important;
+  }
+
+  #tabbrowser-tabpanels > .browserSidebarContainer {
+    transition-property: scale, opacity, filter !important;
+    width: 100% !important;
+    transform: none !important;
+  }
+
+  /* Collapsed tabs were still measured against the expanded sidebar width, so their pills slid sideways. */
+  #navigator-toolbox .zen-essentials-container,
+  #navigator-toolbox .tabbrowser-tab,
+  #navigator-toolbox .tab-background {
+    transition: none !important;
+  }
+
+  #navigator-toolbox:not([zen-sidebar-expanded="true"]) {
+    --zen-sidebar-width: calc(var(--tab-min-width) + 2 * var(--zen-toolbox-padding)) !important;
+  }
+
+  /* Collapsed mode parks an empty button strip in the toolbar and shifts the address field. */
+  #nav-bar > #zen-sidebar-top-buttons {
+    position: absolute !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+}
+
+/* Beats the overlay rules Zen already loaded from the previous userChrome. */
+html:root:not([inDOMFullscreen="true"], [customizing], [zen-single-toolbar="true"], [popup-window]):not([zen-compact-mode="true"]) #navigator-toolbox {
+  position: relative !important;
+  inset: auto !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  height: 100% !important;
+  background-color: transparent !important;
+  transition: none !important;
+}
+
+/* Keep the toolbar field anchored while Zen opens its suggestions view. */
+@supports (top: anchor(top)) {
+  #nav-bar #urlbar-container {
+    anchor-name: --zen-toolbar-address-field;
+  }
+
+  /* A theme animates every urlbar property, so a one-frame color change fades in. */
+  #nav-bar #urlbar {
+    transition-property: border-color !important;
+  }
+
+  #nav-bar #urlbar:not([zen-floating-urlbar="true"], [in-page]) {
+    --urlbar-height: 32px !important;
+    --zen-address-field-radius: var(--border-radius-medium);
+    --zen-address-field-fill: color-mix(in srgb, var(--toolbox-textcolor) 7%, transparent);
+    --urlbar-background-overhang-open: 0px;
+    --urlbarview-results-padding: 4px !important;
+
+    > .urlbar-background {
+      inset: 1px !important;
+      margin: 0 !important;
+      border-radius: var(--zen-address-field-radius) !important;
+      background: var(--zen-address-field-fill) !important;
+      backdrop-filter: none !important;
+      box-shadow: none !important;
+      outline: none !important;
+    }
+
+    > .urlbar-input-container {
+      padding: 2px 5px !important;
+      column-gap: 2px !important;
+      block-size: var(--urlbar-height) !important;
+      outline: none !important;
+    }
+
+    /* Collapse reformats the address and the dimmed slices flash full-bright.
+       Keep that highlight the same color as the text so nothing changes. */
+    &:not([focused]) .urlbar-input::selection {
+      color: inherit !important;
+      background-color: transparent !important;
+    }
+
+    /* The copy and site-information icons alternate in the leading slot. */
+    #zen-copy-url-button,
+    &[breakout-extend] #identity-icon-box {
+      box-sizing: border-box;
+      inline-size: 28px !important;
+      min-inline-size: 28px !important;
+      flex: 0 0 28px !important;
+      justify-content: center;
+    }
+
+    > .urlbar-input-container > #identity-box {
+      block-size: auto;
+      margin: 0 !important;
+    }
+
+    &[popover-open] {
+      position: fixed !important;
+      position-anchor: --zen-toolbar-address-field;
+      inset: auto !important;
+      top: calc(anchor(center) - var(--urlbar-height) / 2) !important;
+      left: anchor(left) !important;
+      width: anchor-size(width) !important;
+      height: var(--urlbar-height) !important;
+      margin: 0 !important;
+      overflow: visible !important;
+    }
+
+    &[popover-open]:is([usertyping], [searchmode]):not([noresults]) {
+      /* Use the same opaque workspace tint for the field and its results. */
+      --zen-address-field-fill: color-mix(in srgb, var(--zen-urlbar-background) 82%, var(--zen-primary-color));
+
+      > .urlbar-background {
+        border-end-start-radius: 0 !important;
+        border-end-end-radius: 0 !important;
+      }
+    }
+
+    &[popover-open] > .urlbarView {
+      position: absolute !important;
+      inset-block-start: calc(100% - 1px) !important;
+      inset-inline: 1px !important;
+      width: auto !important;
+      margin: 0 !important;
+      padding-inline: 4px;
+      background: var(--zen-address-field-fill);
+      border-radius: 0 0 var(--zen-address-field-radius) var(--zen-address-field-radius);
+      box-shadow: 0 8px 14px rgb(0 0 0 / 16%);
+    }
+
+    #urlbar-results {
+      max-height: none !important;
+      max-block-size: none !important;
+    }
+
+    .urlbarView-row:not([type="tip"], [type="dynamic"], [type="rich-search"]) {
+      --urlbarview-row-min-height: 32px !important;
+      --urlbarview-row-inner-min-height: 22px;
+      --urlbarview-row-padding-block: 4px !important;
+    }
+
+    &[popover-open]:is([noresults], :not([usertyping], [searchmode])) > .urlbarView {
+      display: none !important;
+    }
+  }
+}
+
+/* Vivaldi-like rows while the sidebar is expanded. Collapsed icons keep their size. */
+:root[zen-sidebar-expanded="true"] #navigator-toolbox {
+  --tab-min-height: 32px !important;
+  --tab-margin-block: 1px !important;
+  --tab-label-line-height: 1.2 !important;
+
+  .tabbrowser-tab {
+    --tab-min-height: 32px !important;
+  }
+
+  .tab-background {
+    min-height: 32px !important;
+    margin-block: 1px !important;
+  }
+
+  #zen-essentials {
+    --tab-min-height: 40px !important;
+
+    .tabbrowser-tab {
+      --tab-min-height: 40px !important;
+    }
+
+    .tab-background {
+      min-height: 40px !important;
+    }
+  }
+}
+
+/* Keep the separator line, without pulling essentials out of their overlay. */
+:root[zen-sidebar-expanded="true"] #navigator-toolbox {
+  .pinned-tabs-container-separator {
+    display: flex !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+
+  .pinned-tabs-container-separator .zen-workspace-close-unpinned-tabs-button:not([can-close="true"]) .toolbarbutton-icon {
+    display: flex !important;
+  }
+}
+
+/* Place browser toasts below the top toolbar. */
+@supports (top: anchor(bottom)) {
+  :root:not([zen-single-toolbar="true"]) #nav-bar {
+    anchor-name: --zen-toast-toolbar;
+  }
+
+  :root:not([zen-single-toolbar="true"]) #zen-toast-container {
+    top: calc(anchor(--zen-toast-toolbar bottom, 0px) + var(--zen-toast-spacing)) !important;
+  }
+}

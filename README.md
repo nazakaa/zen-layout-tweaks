@@ -4,10 +4,13 @@ The local Zen mod controls the compact address bar, toast placement, page edges,
 
 ## Layout behavior
 
-- The toolbar is the full-width strip with navigation controls and the address field. For sidebar-only changes, preserve the toolbar's workspace paint and geometry. The address field stays in place when focused.
-- Zen paints the toolbar and docked sidebar with the workspace theme. The floating sidebar uses a backing layer aligned to that same gradient and texture. The backing covers the page, and hovering the sidebar leaves the page bounds fixed.
-- Both sidebars start below the toolbar and the bookmarks bar when it is visible. Hover and the Compact Mode command each close the floating sidebar without leaving a painted sliver.
-- The page stays flush with square corners. The Library uses Zen's slide animation.
+- The toolbar is the full-width strip (`36px` tall) with navigation controls on the left, a centered inline address field (`max-width: min(720px, 56vw)`), and muted-at-rest extension/utility controls on the right. Focusing or typing in the address field keeps the input text steady with `0px` horizontal/vertical shift; blank/New Tab pages replace the disabled chain-link icon with a search glass.
+- Zen paints the toolbar and docked sidebar with the workspace theme plus an OKLCH top-right atmospheric harmony layer inside `#zen-browser-background` (softening procedural `tweed`/`denim` grain noise). The floating sidebar mirrors `#zen-browser-background` directly via `-moz-element(#zen-browser-background)`, covering the page while keeping page bounds fixed on hover.
+- Both sidebars start below the toolbar and the bookmarks bar when visible. Hover and the Compact Mode command each close the floating sidebar without leaving a painted sliver.
+- In docked mode, the web viewport `.browserSidebarContainer` uses a `9px` inner corner on the sidebar-facing seam with a subtle `1px` top and sidebar hairline (while keeping `#zen-tabbox-wrapper` bounds fixed at `margin: 0`). In Compact Mode, the viewport uses square corners and a top-only `1px` hairline.
+- Expanded sidebar (`220px`) styles `36px` Essential cards (`2×2` grid), smooth `28px` right-edge fade masks on overflowing tab titles, a full-width `192px` pinned separator (revealing `Clear` on hover), and a segmented `Personal | Work` Workspace Switcher pill in the footer.
+- Collapsed sidebar (`60px`) groups Essentials into a compact `48×56px` `2×2` capsule, suppresses corner `Close tab` misclick overlays, and renders a horizontal pill/dot Workspace Switcher capsule.
+- `userContent.css` (deployed to `<profile>/chrome/userContent.css`) replaces the New Tab page's bright `#91b6e8` `Customize` FAB with dark frosted glass, adds legibility protection to wallpaper photo attribution, and collapses empty `150×136px` corner widget wrappers.
 
 ## Edit and apply
 

@@ -1,41 +1,64 @@
+/* ==========================================================================
+   Zen Layout Tweaks — Polished UI Edition (Zen Browser 1.25b, macOS)
+   ========================================================================== */
+
 /* Hides the container info in url-bar */
-#urlbar #userContext-label {
-  display: none !important;
-}
-#urlbar #userContext-indicator {
-  display: none !important;
-}
+#urlbar #userContext-label,
+#urlbar #userContext-indicator,
 #urlbar #userContext-icons {
   display: none !important;
 }
 
-/*  */
 #tabbrowser-tabpanels > hbox {
   margin: 0px !important;
 }
 
-#tabbrowser-tabpanels {
-  padding: 0px !important;
-}
-
+#tabbrowser-tabpanels,
 #tabbrowser-tabbox {
   padding: 0px !important;
 }
 
-/* Keep the main page flush in both docked and compact layouts. */
+/* Frame the page inside the tab panel while keeping #zen-tabbox-wrapper bounds fixed. */
 :root:not([inDOMFullscreen="true"], [popup-window]) {
   #zen-tabbox-wrapper {
     margin: 0 !important;
   }
 
-  #tabbrowser-tabbox #tabbrowser-tabpanels:not([zen-split-view="true"]) {
-    .browserSidebarContainer:not(.zen-glance-overlay) {
-      border-radius: 0 !important;
-      box-shadow: none !important;
+  #tabbrowser-tabbox #tabbrowser-tabpanels:not([zen-split-view="true"]) > .browserSidebarContainer:not(.zen-glance-overlay) {
+    position: relative;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: clip !important;
+
+    &::after {
+      content: "" !important;
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      border: 0 solid light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 8%));
+      border-top-width: 1px;
+      border-radius: inherit;
+    }
+
+    :root:not([zen-compact-mode="true"], [zen-right-side="true"]) & {
+      border-start-start-radius: 9px !important;
 
       &::after {
-        content: none !important;
+        border-inline-start-width: 1px;
       }
+    }
+
+    :root[zen-right-side="true"]:not([zen-compact-mode="true"]) & {
+      border-start-end-radius: 9px !important;
+
+      &::after {
+        border-inline-end-width: 1px;
+      }
+    }
+
+    :root[zen-compact-mode="true"] &::after {
+      border-top-color: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 7%));
     }
   }
 }
@@ -54,9 +77,7 @@
       transition: --zen-compact-sidebar-reveal 200ms cubic-bezier(0.4, 0, 0.2, 1) !important;
 
       #titlebar {
-        /* Opaque for the whole slide, then clear on the parked frame.
-           Zen still leaves 1px on screen for hit-testing, and a visibility
-           transition was holding that sliver after the compact toggle. */
+        /* Opaque for the whole slide, then clear on the parked frame. */
         opacity: clamp(0, var(--zen-compact-sidebar-reveal) * 1000, 1) !important;
         visibility: visible !important;
         transition: none !important;
@@ -212,7 +233,6 @@
     width: auto !important;
     clip-path: none !important;
   }
-
 }
 
 /* Keep the address bar across the whole window, above the tab sidebar. */
@@ -250,10 +270,28 @@
   }
 
   #zen-appcontent-navbar-wrapper {
+    position: relative;
     grid-column: 1 / -1;
     grid-row: 1;
     width: 100% !important;
     z-index: 4;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: linear-gradient(
+        90deg,
+        transparent 16%,
+        light-dark(
+          color-mix(in oklch, var(--zen-primary-color) 12%, rgb(242, 242, 244)),
+          color-mix(in oklch, var(--zen-primary-color) 34%, rgb(20, 16, 24))
+        ) 86%
+      );
+      opacity: light-dark(0.34, 0.74);
+    }
   }
 
   #navigator-toolbox {
@@ -300,16 +338,57 @@
     }
   }
 
-  /* Keep the toolbar's left inset equal to the menu icon's right inset. */
+  /* Keep the toolbar's left inset equal to the menu icon's right inset,
+     center the inline URL bar, and standardize toolbar button geometry. */
   #zen-appcontent-navbar-wrapper #nav-bar {
     margin-left: 0 !important;
     margin-right: 0 !important;
     padding-left: 13px !important;
 
-    /* Keep the 32px field centered in the shorter toolbar. */
     #urlbar-container {
       --urlbar-container-padding-block: 1px;
       min-height: 0 !important;
+    }
+
+    #nav-bar-customization-target > #urlbar-container {
+      width: 100% !important;
+      max-width: min(720px, 56vw) !important;
+      block-size: 32px !important;
+      margin-inline: auto !important;
+      flex-shrink: 1 !important;
+    }
+
+    #urlbar-container + toolbarspring:not(.titlebar-spacer) {
+      min-inline-size: 8px;
+    }
+
+    .toolbarbutton-1 {
+      --toolbarbutton-border-radius: 6px !important;
+      --toolbarbutton-padding-inner: 6px !important;
+      --toolbarbutton-padding-outer: 1px !important;
+
+      & > .toolbarbutton-icon,
+      & > .toolbarbutton-badge-stack > .toolbarbutton-icon {
+        opacity: 0.78;
+        transition:
+          background-color 140ms cubic-bezier(0.2, 0, 0, 1),
+          fill-opacity 140ms ease,
+          opacity 140ms ease;
+      }
+
+      &:is(:hover, [open="true"]) > .toolbarbutton-icon,
+      &:is(:hover, [open="true"]) > .toolbarbutton-badge-stack > .toolbarbutton-icon {
+        opacity: 1;
+      }
+
+      &.webextension-browser-action .toolbarbutton-icon {
+        filter: saturate(0.2) contrast(0.95) brightness(1.05);
+        transition: filter 150ms ease, opacity 140ms ease;
+      }
+
+      &.webextension-browser-action:is(:hover, [open="true"]) .toolbarbutton-icon {
+        filter: none;
+      }
     }
   }
 
@@ -388,15 +467,14 @@ html:root:not([inDOMFullscreen="true"], [customizing], [zen-single-toolbar="true
     anchor-name: --zen-toolbar-address-field;
   }
 
-  /* A theme animates every urlbar property, so a one-frame color change fades in. */
   #nav-bar #urlbar {
     transition-property: border-color !important;
   }
 
-  #nav-bar #urlbar:not([zen-floating-urlbar="true"], [in-page]) {
+  :root:not([zen-single-toolbar="true"]) #nav-bar #urlbar:not([zen-floating-urlbar="true"], [in-page]) {
     --urlbar-height: 32px !important;
     --zen-address-field-radius: var(--border-radius-medium);
-    --zen-address-field-fill: color-mix(in srgb, var(--toolbox-textcolor) 7%, transparent);
+    --zen-address-field-fill: color-mix(in srgb, var(--toolbox-textcolor) 7.5%, transparent);
     --urlbar-background-overhang-open: 0px;
     --urlbarview-results-padding: 4px !important;
 
@@ -405,9 +483,17 @@ html:root:not([inDOMFullscreen="true"], [customizing], [zen-single-toolbar="true
       margin: 0 !important;
       border-radius: var(--zen-address-field-radius) !important;
       background: var(--zen-address-field-fill) !important;
+      border: 1px solid light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 5.5%)) !important;
+      box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 35%), rgb(255 255 255 / 6%)) !important;
       backdrop-filter: none !important;
-      box-shadow: none !important;
       outline: none !important;
+    }
+
+    &[focused] > .urlbar-background {
+      border-color: light-dark(rgb(0 0 0 / 18%), rgb(255 255 255 / 18%)) !important;
+      box-shadow:
+        inset 0 1px 0 light-dark(rgb(255 255 255 / 45%), rgb(255 255 255 / 8%)),
+        0 2px 8px rgb(0 0 0 / 18%) !important;
     }
 
     > .urlbar-input-container {
@@ -417,8 +503,6 @@ html:root:not([inDOMFullscreen="true"], [customizing], [zen-single-toolbar="true
       outline: none !important;
     }
 
-    /* Collapse reformats the address and the dimmed slices flash full-bright.
-       Keep that highlight the same color as the text so nothing changes. */
     &:not([focused]) .urlbar-input::selection {
       color: inherit !important;
       background-color: transparent !important;
@@ -432,6 +516,15 @@ html:root:not([inDOMFullscreen="true"], [customizing], [zen-single-toolbar="true
       min-inline-size: 28px !important;
       flex: 0 0 28px !important;
       justify-content: center;
+    }
+
+    /* On blank / New Tab pages, replace the dimmed broken chain-link with a clean search glass. */
+    &[pageproxystate="invalid"] #zen-copy-url-button[disabled="true"] {
+      opacity: 0.65;
+
+      > image {
+        list-style-image: url("chrome://global/skin/icons/search-glass.svg") !important;
+      }
     }
 
     > .urlbar-input-container > #identity-box {
@@ -452,12 +545,12 @@ html:root:not([inDOMFullscreen="true"], [customizing], [zen-single-toolbar="true
     }
 
     &[popover-open]:is([usertyping], [searchmode]):not([noresults]) {
-      /* Use the same opaque workspace tint for the field and its results. */
       --zen-address-field-fill: color-mix(in srgb, var(--zen-urlbar-background) 82%, var(--zen-primary-color));
 
       > .urlbar-background {
         border-end-start-radius: 0 !important;
         border-end-end-radius: 0 !important;
+        border-block-end-color: transparent !important;
       }
     }
 
@@ -469,8 +562,10 @@ html:root:not([inDOMFullscreen="true"], [customizing], [zen-single-toolbar="true
       margin: 0 !important;
       padding-inline: 4px;
       background: var(--zen-address-field-fill);
+      border: 1px solid light-dark(rgb(0 0 0 / 16%), rgb(255 255 255 / 18%));
+      border-block-start: 0;
       border-radius: 0 0 var(--zen-address-field-radius) var(--zen-address-field-radius);
-      box-shadow: 0 8px 14px rgb(0 0 0 / 16%);
+      box-shadow: 0 10px 20px rgb(0 0 0 / 24%);
     }
 
     #urlbar-results {
@@ -490,7 +585,66 @@ html:root:not([inDOMFullscreen="true"], [customizing], [zen-single-toolbar="true
   }
 }
 
-/* Vivaldi-like rows while the sidebar is expanded. Collapsed icons keep their size. */
+/* ==========================================================================
+   Sidebar Tabs, Essentials, Pinned Tabs & Separator Polish
+   ========================================================================== */
+
+#navigator-toolbox {
+  .tabbrowser-tab:not([zen-essential]) {
+    .tab-label {
+      color: light-dark(rgba(0, 0, 0, 0.72), rgba(255, 255, 255, 0.74)) !important;
+    }
+
+    &:hover:not([selected]) .tab-background {
+      background: light-dark(rgba(0, 0, 0, 0.055), rgba(255, 255, 255, 0.06)) !important;
+    }
+
+    &[selected] .tab-background {
+      background: color-mix(in srgb, var(--toolbox-textcolor) 14%, transparent) !important;
+      box-shadow:
+        inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.12)),
+        0 1px 3px rgba(0, 0, 0, 0.18) !important;
+    }
+
+    &[selected] .tab-label {
+      color: light-dark(#0f0f12, #ffffff) !important;
+      font-weight: 500 !important;
+      opacity: 1 !important;
+    }
+  }
+
+  .zen-workspace-pinned-tabs-section .tabbrowser-tab:not([zen-essential]) {
+    .tab-label {
+      font-weight: 500 !important;
+    }
+
+    &:not(:hover, [selected]) .tab-background {
+      background: light-dark(rgba(0, 0, 0, 0.03), rgba(255, 255, 255, 0.035)) !important;
+    }
+
+    &:not([zen-pinned-changed="true"]) :is(
+      .tab-reset-pin-label,
+      .zen-tab-sublabel[data-l10n-args*='"zen-default-pinned']
+    ) {
+      display: none !important;
+    }
+  }
+
+  :is(#tabs-newtab-button, #vertical-tabs-newtab-button, .tabs-newtab-button):not([in-urlbar]) {
+    box-sizing: border-box;
+    height: 32px !important;
+    min-height: 32px !important;
+    max-height: 32px !important;
+    align-items: center;
+    opacity: 0.58;
+
+    &:is(:hover, :focus-visible) {
+      opacity: 0.95;
+    }
+  }
+}
+
+/* Expanded Sidebar (`220px`): Vivaldi-height rows, smooth title fade, 36px Essentials & clean separator */
 :root[zen-sidebar-expanded="true"] #navigator-toolbox {
   --tab-min-height: 32px !important;
   --tab-margin-block: 1px !important;
@@ -505,30 +659,506 @@ html:root:not([inDOMFullscreen="true"], [customizing], [zen-single-toolbar="true
     margin-block: 1px !important;
   }
 
+  .tabbrowser-tab:not([zen-essential]) .tab-content {
+    padding-inline-end: 10px !important;
+  }
+
+  .tab-label-container[textoverflow] {
+    mask-image: linear-gradient(to left, transparent 0px, black 28px) !important;
+  }
+
   #zen-essentials {
-    --tab-min-height: 40px !important;
+    --tab-min-height: 36px !important;
+
+    .zen-essentials-container {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
 
     .tabbrowser-tab {
-      --tab-min-height: 40px !important;
-    }
+      --tab-min-height: 36px !important;
 
-    .tab-background {
-      min-height: 40px !important;
+      .tab-background {
+        min-height: 36px !important;
+        margin-block: 0 !important;
+        border-radius: 8px !important;
+        box-shadow: inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.08)) !important;
+      }
+
+      &[selected] .tab-background {
+        background: light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.15)) !important;
+        border: 1px solid light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.16)) !important;
+
+        &::before {
+          content: none !important;
+        }
+      }
+
+      .tab-icon-image {
+        width: 18px !important;
+        height: 18px !important;
+      }
     }
   }
-}
 
-/* Keep the separator line, without pulling essentials out of their overlay. */
-:root[zen-sidebar-expanded="true"] #navigator-toolbox {
   .pinned-tabs-container-separator {
     display: flex !important;
     opacity: 1 !important;
     visibility: visible !important;
+    width: auto !important;
+    align-self: stretch;
+    margin-inline: 8px !important;
+    padding-inline: 0 !important;
+
+    > :is(hr, toolbarseparator) {
+      flex: 1 1 0% !important;
+      height: 1px !important;
+      margin: 0 !important;
+      border: 0 !important;
+      background: light-dark(rgba(0, 0, 0, 0.10), rgba(255, 255, 255, 0.09)) !important;
+    }
+
+    .zen-workspace-close-unpinned-tabs-button {
+      display: none !important;
+    }
+
+    &:hover .zen-workspace-close-unpinned-tabs-button[can-close="true"] {
+      display: flex !important;
+      pointer-events: auto !important;
+      margin-inline-start: 5px;
+      padding: 2px 6px !important;
+      border-radius: 999px;
+      background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.06)) !important;
+
+      :is(.toolbarbutton-icon, .toolbarbutton-text) {
+        opacity: 0.85 !important;
+      }
+
+      &:hover {
+        background: light-dark(rgba(0, 0, 0, 0.11), rgba(255, 255, 255, 0.12)) !important;
+      }
+    }
+  }
+}
+
+/* Collapsed Sidebar (`60px` Rail): Compact 2x2 Essentials capsule & no corner Close-tab misclicks */
+:root:not([zen-sidebar-expanded="true"]) #navigator-toolbox {
+  #zen-essentials {
+    position: relative;
+    width: 100% !important;
+    min-width: 0 !important;
+
+    .zen-essentials-container:not([hidden]):not(:empty) {
+      box-sizing: border-box;
+      width: 48px !important;
+      min-width: 0 !important;
+      inset-inline: 0;
+      margin-inline: auto !important;
+      grid-template-columns: repeat(2, 22px) !important;
+      gap: 4px !important;
+      justify-content: center !important;
+      padding: 4px !important;
+      border-radius: 10px;
+      background: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.045));
+      box-shadow: inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.06));
+    }
+
+    .tabbrowser-tab[zen-essential] {
+      --tab-min-width: 22px !important;
+      --tab-min-height: 22px !important;
+      --tab-margin-block: 0px !important;
+      width: 22px !important;
+      min-width: 0 !important;
+      height: 22px !important;
+      min-height: 0 !important;
+      padding: 0 !important;
+
+      .tab-stack,
+      .tab-background,
+      .tab-content {
+        width: 22px !important;
+        max-width: 22px !important;
+        min-width: 0 !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border-radius: 6px !important;
+      }
+
+      .tab-icon-stack {
+        margin: 0 !important;
+      }
+
+      .tab-icon-image {
+        width: 14px !important;
+        height: 14px !important;
+        margin: 0 !important;
+      }
+    }
   }
 
-  .pinned-tabs-container-separator .zen-workspace-close-unpinned-tabs-button:not([can-close="true"]) .toolbarbutton-icon {
-    display: flex !important;
+  .tabbrowser-tab :is(.tab-close-button, .tab-reset-button, .tab-reset-pin-button) {
+    display: none !important;
   }
+}
+
+/* ==========================================================================
+   Workspace Switcher Footer & Dark-Mode Surface Materiality
+   ========================================================================== */
+
+:root:not([customizing]) #TabsToolbar-customization-target > toolbarspring {
+  display: none !important;
+}
+
+#TabsToolbar-customization-target::after {
+  content: none !important;
+  display: none !important;
+}
+
+#navigator-toolbox #zen-sidebar-foot-buttons {
+  position: relative !important;
+  box-sizing: border-box !important;
+
+  &:has(> :not([hidden], [dont-show="true"], #zen-library-download-list))::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    inset-inline: 10px;
+    height: 1px;
+    background: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.07));
+    pointer-events: none;
+  }
+
+  & > toolbarbutton:not(#zen-workspaces-button) {
+    border-radius: var(--border-radius-medium) !important;
+    transition:
+      background-color 140ms cubic-bezier(0.2, 0, 0, 1),
+      color 140ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 140ms ease !important;
+
+    &:focus-visible {
+      outline: 1.5px solid light-dark(rgba(0, 0, 0, 0.45), rgba(255, 255, 255, 0.42)) !important;
+      outline-offset: 1px !important;
+    }
+  }
+}
+
+:root[zen-sidebar-expanded="true"] #navigator-toolbox #zen-sidebar-foot-buttons {
+  padding-top: 8px !important;
+  padding-bottom: 6px !important;
+  min-height: 42px !important;
+  gap: 6px !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+:root:not([zen-sidebar-expanded="true"]) #navigator-toolbox #zen-sidebar-foot-buttons {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+  gap: 4px !important;
+  width: 100% !important;
+}
+
+/* Expanded (`220px`): Tactile Segmented Workspace Pill Switcher */
+:root[zen-sidebar-expanded="true"] #navigator-toolbox #zen-workspaces-button:not([dont-show="true"]) {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 198px !important;
+  height: 30px !important;
+  margin-inline: auto !important;
+  padding: 3px !important;
+  gap: 2px !important;
+  border-radius: 999px !important;
+  background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05)) !important;
+  box-shadow: inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.06)) !important;
+  overflow: hidden !important;
+
+  & > toolbarbutton[zen-workspace-id] {
+    appearance: none !important;
+    box-sizing: border-box !important;
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 24px !important;
+    min-height: 24px !important;
+    margin: 0 !important;
+    padding: 0 8px !important;
+    gap: 5px !important;
+    border-radius: 999px !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    position: relative !important;
+    background: transparent !important;
+    color: light-dark(rgba(0, 0, 0, 0.54), rgba(255, 255, 255, 0.52)) !important;
+    opacity: 1 !important;
+    filter: none !important;
+    cursor: pointer;
+    transition:
+      background-color 150ms cubic-bezier(0.2, 0, 0, 1),
+      color 150ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 150ms cubic-bezier(0.2, 0, 0, 1) !important;
+
+    & > .zen-workspace-icon[no-icon="true"] {
+      display: none !important;
+    }
+
+    & > .zen-workspace-icon:not([no-icon="true"]) {
+      position: static !important;
+      transform: none !important;
+      line-height: 1 !important;
+      font-size: 12px !important;
+      flex: 0 0 auto !important;
+      opacity: 0.85 !important;
+
+      &:is(img) {
+        width: 13px !important;
+        height: 13px !important;
+      }
+    }
+
+    &[label]::after {
+      content: attr(label) !important;
+    }
+
+    &[tooltiptext]::after {
+      content: attr(tooltiptext) !important;
+    }
+
+    &[label]::after,
+    &[tooltiptext]::after {
+      position: static !important;
+      inset: auto !important;
+      transform: none !important;
+      filter: none !important;
+      width: auto !important;
+      height: auto !important;
+      background: transparent !important;
+      border-radius: 0 !important;
+      opacity: 1 !important;
+      display: block !important;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      line-height: 1.2;
+      pointer-events: none;
+    }
+
+    &:hover:not([active="true"]) {
+      background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.065)) !important;
+      color: light-dark(rgba(0, 0, 0, 0.82), rgba(255, 255, 255, 0.82)) !important;
+    }
+
+    &[active="true"] {
+      background: light-dark(rgba(255, 255, 255, 0.90), rgba(255, 255, 255, 0.16)) !important;
+      color: light-dark(rgba(0, 0, 0, 0.94), rgba(255, 255, 255, 0.96)) !important;
+      box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.2),
+        inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.12)) !important;
+
+      & > .zen-workspace-icon:not([no-icon="true"]) {
+        opacity: 1 !important;
+      }
+
+      &:hover {
+        background: light-dark(rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.20)) !important;
+      }
+    }
+
+    &:focus-visible {
+      outline: 1.5px solid light-dark(rgba(0, 0, 0, 0.45), rgba(255, 255, 255, 0.48)) !important;
+      outline-offset: -1.5px !important;
+    }
+  }
+
+  &:has(> toolbarbutton[zen-workspace-id]:nth-child(5)) > toolbarbutton[zen-workspace-id] {
+    padding: 0 4px !important;
+
+    &::after {
+      content: none !important;
+      display: none !important;
+    }
+
+    & > .zen-workspace-icon[no-icon="true"] {
+      display: block !important;
+      position: static !important;
+      width: 7px !important;
+      height: 7px !important;
+      border-radius: 999px !important;
+      background: currentColor !important;
+    }
+  }
+}
+
+/* Collapsed (`60px` Rail): Compact Horizontal Pill/Dot Switcher */
+:root:not([zen-sidebar-expanded="true"]) #navigator-toolbox #zen-workspaces-button:not([dont-show="true"]) {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  padding: 2px 7px !important;
+  gap: 5px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 50px !important;
+  margin-inline: auto !important;
+  border-radius: 999px !important;
+  background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05)) !important;
+  box-shadow: inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.06)) !important;
+  overflow: hidden !important;
+
+  &:has(> toolbarbutton[zen-workspace-id]:nth-child(3)) {
+    padding-inline: 6px !important;
+    gap: 4px !important;
+  }
+
+  &:has(> toolbarbutton[zen-workspace-id]:nth-child(4)) {
+    padding-inline: 5px !important;
+    gap: 3px !important;
+  }
+
+  & > toolbarbutton[zen-workspace-id] {
+    appearance: none !important;
+    box-sizing: border-box !important;
+    flex: 0 1 auto !important;
+    width: auto !important;
+    min-width: 8px !important;
+    max-width: none !important;
+    height: 18px !important;
+    min-height: 18px !important;
+    margin: 0 !important;
+    padding: 0 1px !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer;
+
+    & > .zen-workspace-icon {
+      display: none !important;
+    }
+
+    &::after {
+      content: none !important;
+      display: none !important;
+    }
+
+    &::before {
+      content: "";
+      display: block;
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: light-dark(rgba(0, 0, 0, 0.30), rgba(255, 255, 255, 0.32));
+      transition:
+        width 160ms cubic-bezier(0.2, 0, 0, 1),
+        background-color 140ms ease,
+        transform 140ms ease;
+      pointer-events: none;
+    }
+
+    &:hover:not([active="true"])::before {
+      background: light-dark(rgba(0, 0, 0, 0.54), rgba(255, 255, 255, 0.58));
+      transform: scale(1.15);
+    }
+
+    &[active="true"] {
+      min-width: 14px !important;
+
+      &::before {
+        width: 12px;
+        height: 6px;
+        background: light-dark(rgba(0, 0, 0, 0.88), rgba(255, 255, 255, 0.92));
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+      }
+    }
+
+    &:focus-visible {
+      outline: 1.5px solid light-dark(rgba(0, 0, 0, 0.45), rgba(255, 255, 255, 0.48)) !important;
+      outline-offset: 0px !important;
+    }
+  }
+
+  &:has(> toolbarbutton[zen-workspace-id]:nth-child(4)) > toolbarbutton[zen-workspace-id] {
+    min-width: 6px !important;
+    padding: 0 !important;
+
+    &[active="true"] {
+      min-width: 12px !important;
+    }
+  }
+}
+
+/* ==========================================================================
+   Theme Color Harmony, Grain Softening & Popup Materiality
+   ========================================================================== */
+
+/* Harmonize multi-stop analogous gradients along the top toolbar in OKLCH space
+   so secondary olive/mustard stops blend smoothly back toward the workspace's
+   primary hue rather than turning muddy on the right side of the top bar.
+   Rendered inside #zen-browser-background so -moz-element(#zen-browser-background)
+   mirrors the exact same paint onto floating compact chrome. */
+.zen-browser-generic-background {
+  --zen-grain-alpha: 0.42;
+  --zen-grain-alpha-old: 0.42;
+
+  &[zen-grain-texture="tweed"],
+  &[zen-grain-texture="denim"] {
+    --zen-grain-alpha: 0.38;
+  }
+
+  &[zen-grain-texture-old="tweed"],
+  &[zen-grain-texture-old="denim"] {
+    --zen-grain-alpha-old: 0.38;
+  }
+}
+
+#zen-tabs-wrapper,
+zen-workspace > arrowscrollbox[overflowing]::part(scrollbox),
+.panel-subview-body {
+  scrollbar-width: thin;
+  scrollbar-color: light-dark(rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.18)) transparent;
+}
+
+:root {
+  --arrowpanel-background: light-dark(
+    rgb(246, 246, 247),
+    color-mix(in srgb, rgb(26, 26, 28) 92%, var(--zen-primary-color))
+  ) !important;
+  --arrowpanel-border-color: light-dark(
+    rgba(0, 0, 0, 0.10),
+    rgba(255, 255, 255, 0.09)
+  ) !important;
+  --panel-separator-color: light-dark(
+    rgba(0, 0, 0, 0.08),
+    rgba(255, 255, 255, 0.08)
+  ) !important;
+}
+
+menupopup menuseparator,
+panel toolbarseparator {
+  margin-inline: 6px !important;
 }
 
 /* Place browser toasts below the top toolbar. */

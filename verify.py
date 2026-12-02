@@ -143,6 +143,11 @@ def seed(profile, port, css):
     mod = profile / "chrome" / "zen-themes" / THEME["id"]
     mod.mkdir(parents=True)
     (mod / "chrome.css").write_bytes(css)
+    content_css = HERE / "userContent.css"
+    if content_css.exists():
+        (profile / "chrome" / "userContent.css").write_bytes(content_css.read_bytes())
+        with (profile / "user.js").open("a") as stream:
+            stream.write('user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);\n')
     (profile / "zen-themes.json").write_text(json.dumps({THEME["id"]: THEME}))
 
 

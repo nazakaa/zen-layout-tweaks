@@ -16,6 +16,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE / "chrome.css"
+CONTENT_SOURCE = HERE / "userContent.css"
 MOD_ID = json.loads((HERE / "theme.json").read_text())["id"]
 PREFS = Path.home() / "Library/Application Support/zen/profiles.ini"
 MARKER = "--zen-layout-tweaks-revision"
@@ -40,6 +41,10 @@ def resolve_profile(explicit=None):
 
 def stylesheet(profile):
     return profile / "chrome" / "zen-themes" / MOD_ID / "chrome.css"
+
+
+def content_stylesheet(profile):
+    return profile / "chrome" / "userContent.css"
 
 
 def revision(source):
@@ -89,7 +94,13 @@ def stage(profile, rollback=False, expected=None):
             raise ValueError("Installed CSS changed during staging. Run status and retry.")
         if expected is not None and expected != current:
             raise ValueError(f"Expected installed SHA-256 {expected}. Found {current}.")
-        if not rollback and data == deployed and state.get("operation") == "apply":
+        content_target = content_stylesheet(profile)
+        expected_content = CONTENT_SOURCE.read_bytes() if CONTENT_SOURCE.exists() else None
+        content_matches = (
+            (not content_target.exists()) if expected_content is None
+            else (content_target.exists() and content_target.read_bytes() == expected_content)
+        )
+        if not rollback and data == deployed and content_matches and state.get("operation") == "apply":
             return data, directory
         if rollback and current == state.get("after") and state.get("operation") == "rollback":
             return data, directory
@@ -114,14 +125,39 @@ def stage(profile, rollback=False, expected=None):
             atomic_write(backup, data)
         if backup.read_bytes() != data or target.read_bytes() != data:
             raise ValueError("Backup or installed CSS changed during staging.")
-        # Write the two known hashes before replacing CSS so an interrupted apply can be retried.
+
+        content_target = content_stylesheet(profile)
+        prior_content = content_target.read_bytes() if content_target.exists() else None
+        prior_content_hash = digest(prior_content) if prior_content is not None else None
+        if prior_content is not None:
+            content_backup = directory / (prior_content_hash + ".userContent.css")
+            if not content_backup.exists():
+                atomic_write(content_backup, prior_content)
+
+        if rollback:
+            prev_content_hash = state.get("content_before")
+            next_content = (
+                (directory / (prev_content_hash + ".userContent.css")).read_bytes()
+                if prev_content_hash
+                else None
+            )
+        else:
+            next_content = CONTENT_SOURCE.read_bytes() if CONTENT_SOURCE.exists() else None
+
+        # Write the known hashes before replacing CSS so an interrupted apply can be retried.
         next_state = {
             "before": current,
             "after": digest(replacement),
+            "content_before": prior_content_hash,
+            "content_after": digest(next_content) if next_content is not None else None,
             "operation": "rollback" if rollback else "apply",
         }
         atomic_write(state_file, json.dumps(next_state).encode())
         atomic_write(target, replacement)
+        if next_content is not None:
+            atomic_write(content_target, next_content)
+        elif rollback and content_target.exists():
+            content_target.unlink()
     return replacement, directory
 
 
@@ -202,10 +238,15 @@ def main():
         source = SOURCE.read_bytes()
         target = stylesheet(profile)
         installed = target.read_bytes()
+        content_target = content_stylesheet(profile)
+        content_installed = content_target.read_bytes() if content_target.exists() else None
+        content_workspace = CONTENT_SOURCE.read_bytes() if CONTENT_SOURCE.exists() else None
         print(f"Installed stylesheet: {target}")
         print(f"Matches workspace: {installed in (source, deployment(source))}")
         print(f"Installed SHA-256: {digest(installed)}")
         print(f"Workspace SHA-256: {digest(source)}")
+        if content_workspace is not None:
+            print(f"Installed userContent: {content_target} (matches: {content_installed == content_workspace})")
         return 0
     if args.timeout < 1:
         parser.error("--timeout must be positive")

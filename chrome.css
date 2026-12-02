@@ -678,7 +678,7 @@ html:root:not([inDOMFullscreen="true"], [customizing], [zen-single-toolbar="true
       width: auto !important;
       min-width: 0 !important;
       margin: 0 !important;
-      padding: 4px 2px 2px !important;
+      padding: 0 2px 4px !important;
       grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
       gap: 6px !important;
       row-gap: 6px !important;
@@ -770,7 +770,7 @@ html:root:not([inDOMFullscreen="true"], [customizing], [zen-single-toolbar="true
     position: relative;
     width: 100% !important;
     min-width: 0 !important;
-    margin: 4px 0 2px !important;
+    margin: 0 0 6px !important;
     padding: 0 !important;
 
     .zen-essentials-container:not([hidden]):not(:empty) {

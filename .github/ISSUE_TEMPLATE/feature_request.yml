@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest a polish, layout improvement, or installer enhancement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What would you like to improve?
+      description: Describe the desired behavior and which Zen UI area it affects.
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Platform scope
+      options:
+        - Both macOS & Windows
+        - macOS only
+        - Windows only
+    validations:
+      required: true

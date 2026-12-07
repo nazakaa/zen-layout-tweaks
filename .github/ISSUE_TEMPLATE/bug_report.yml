@@ -1,0 +1,45 @@
+name: Bug report
+description: Report a layout, styling, or installer issue
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - macOS
+        - Windows 11
+        - Windows 10
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: zen-version
+    attributes:
+      label: Zen Browser Version
+      placeholder: "e.g. 1.25.1b"
+    validations:
+      required: true
+  - type: checkboxes
+    id: layout
+    attributes:
+      label: Active Layout Modes
+      options:
+        - label: Multiple Toolbars (required)
+        - label: Expanded sidebar
+        - label: 60px Hover Rail (`zen.layout.tweaks.hover-rail`)
+        - label: Compact Mode
+        - label: Right-side sidebar (`zen.tabs.vertical.right-side`)
+        - label: Bookmarks bar visible
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the visual or installer issue and how to reproduce it.
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots / Logs
+      description: Attach screenshots or installer output if helpful.

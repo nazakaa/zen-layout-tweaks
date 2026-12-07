@@ -8,6 +8,33 @@ struct ReloadError: Error, CustomStringConvertible {
 }
 
 let preference = "zen.mods.updated-value-observer"
+let titlebarPreference = "browser.tabs.inTitlebar"
+let sidebarExpandedPreference = "zen.view.sidebar-expanded"
+let hoverRailPreference = "zen.layout.tweaks.hover-rail"
+
+func allTexts(_ root: AXUIElement) -> [String] {
+    var result: [String] = []
+    var pending = [root]
+    while let element = pending.popLast() {
+        if role(element) == kAXStaticTextRole, let text: String = value(element, kAXValueAttribute) {
+            result.append(text)
+        }
+        pending.append(contentsOf: children(element).reversed())
+    }
+    return result
+}
+
+func allButtons(_ root: AXUIElement) -> [AXUIElement] {
+    var result: [AXUIElement] = []
+    var pending = [root]
+    while let element = pending.popLast() {
+        if role(element) == kAXButtonRole {
+            result.append(element)
+        }
+        pending.append(contentsOf: children(element).reversed())
+    }
+    return result
+}
 
 func value<T>(_ element: AXUIElement, _ attribute: String) -> T? {
     var result: CFTypeRef?
@@ -66,7 +93,7 @@ func focus(_ element: AXUIElement) -> Bool {
     AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success
 }
 
-func reload(pid: pid_t) throws {
+func reload(pid: pid_t, resetTitlebar: Bool, enableHoverRail: Bool) throws {
     guard let browser = NSRunningApplication(processIdentifier: pid),
           browser.bundleIdentifier == "app.zen-browser.zen" else {
         throw ReloadError("The target profile is no longer open in Zen.")
@@ -128,6 +155,48 @@ func reload(pid: pid_t) throws {
         find(page) { role($0) == kAXTextFieldRole }
     }
     guard focus(search) else { throw ReloadError("Could not focus Advanced Preferences search.") }
+    func findRow(_ name: String, message: String) throws -> AXUIElement {
+        try key(kVK_ANSI_A, pid: pid, command: true)
+        try key(kVK_ANSI_A, pid: pid, text: name)
+        try key(kVK_Return, pid: pid)
+        return try wait(for: message) {
+            guard let page = reloadPage(), let label = find(page, matching: { element in
+                let parts = children(element)
+                return !parts.isEmpty && parts.allSatisfy { role($0) == kAXStaticTextRole } &&
+                    parts.compactMap { value($0, kAXValueAttribute) as String? }.joined() == name
+            }), let row: AXUIElement = value(label, kAXParentAttribute) else { return nil as AXUIElement? }
+            return row
+        }
+    }
+
+    if resetTitlebar {
+        let titlebarRow = try findRow(titlebarPreference, message: "Zen's titlebar preference row was not found.")
+        // Integer preference rows expose [Edit] at default (2) and [Edit, Reset] when overridden (e.g. 0).
+        let buttons = allButtons(titlebarRow)
+        if buttons.count >= 2 {
+            _ = AXUIElementPerformAction(buttons[buttons.count - 1], kAXPressAction as CFString)
+        }
+        guard focus(search) else { throw ReloadError("Could not refocus Advanced Preferences search.") }
+
+        if enableHoverRail {
+            let railRow = try findRow(hoverRailPreference, message: "Hover-rail preference row was not found.")
+            let railButtons = allButtons(railRow)
+            if !allTexts(railRow).contains("true"), let first = railButtons.first {
+                // Presses Add (+) for a new Boolean pref (defaults to true) or Toggle when false.
+                _ = AXUIElementPerformAction(first, kAXPressAction as CFString)
+            }
+            guard focus(search) else { throw ReloadError("Could not refocus Advanced Preferences search.") }
+        }
+
+        let sidebarRow = try findRow(sidebarExpandedPreference, message: "Zen's sidebar-expanded preference row was not found.")
+        // Boolean preference rows expose [Toggle] at default (true) and [Toggle, Reset] when false.
+        let sidebarButtons = allButtons(sidebarRow)
+        if sidebarButtons.count >= 2 {
+            _ = AXUIElementPerformAction(sidebarButtons[sidebarButtons.count - 1], kAXPressAction as CFString)
+        }
+        guard focus(search) else { throw ReloadError("Could not refocus Advanced Preferences search.") }
+
+    }
     try key(kVK_ANSI_A, pid: pid, command: true)
     try key(kVK_ANSI_A, pid: pid, text: preference)
     try key(kVK_Return, pid: pid)
@@ -147,10 +216,13 @@ func reload(pid: pid_t) throws {
 }
 
 do {
-    guard CommandLine.arguments.count == 2, let pid = pid_t(CommandLine.arguments[1]) else {
+    let args = Array(CommandLine.arguments.dropFirst())
+    let resetTitlebar = !args.contains("--rollback")
+    let enableHoverRail = args.contains("--enable-hover-rail")
+    guard let pidArg = args.first(where: { !$0.hasPrefix("-") }), let pid = pid_t(pidArg) else {
         throw ReloadError("Expected the target Zen process ID.")
     }
-    try reload(pid: pid)
+    try reload(pid: pid, resetTitlebar: resetTitlebar, enableHoverRail: enableHoverRail)
 } catch {
     FileHandle.standardError.write(Data("\(error)\n".utf8))
     exit(1)

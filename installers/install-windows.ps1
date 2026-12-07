@@ -43,6 +43,22 @@ $ManagedUserJs = @(
     $UserJsEnd
 ) -join "`n"
 
+function Get-FileSha256 {
+    param([Parameter(Mandatory)][string]$Path)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [System.IO.File]::OpenRead($Path)
+        try {
+            $hash = $sha.ComputeHash($stream)
+            return ([System.BitConverter]::ToString($hash) -replace '-', '')
+        } finally {
+            $stream.Dispose()
+        }
+    } finally {
+        $sha.Dispose()
+    }
+}
+
 function Read-Utf8Text {
     param([Parameter(Mandatory)][string]$Path)
     return [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
@@ -393,8 +409,8 @@ if ($Uninstall) {
     Update-UserJs -UserJsPath $userJsTarget -RemoveOnly
 
     if ((Test-Path -LiteralPath $userContentTarget -PathType Leaf) -and (Test-Path -LiteralPath $userContentSource -PathType Leaf)) {
-        $installedHash = (Get-FileHash -LiteralPath $userContentTarget -Algorithm SHA256).Hash
-        $bundledHash = (Get-FileHash -LiteralPath $userContentSource -Algorithm SHA256).Hash
+        $installedHash = Get-FileSha256 -Path $userContentTarget
+        $bundledHash = Get-FileSha256 -Path $userContentSource
         if ($installedHash -eq $bundledHash) {
             Remove-Item -LiteralPath $userContentTarget -Force
             Write-Host 'Removed chrome\userContent.css (matched bundled file).'

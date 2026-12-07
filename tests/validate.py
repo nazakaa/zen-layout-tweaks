@@ -332,6 +332,13 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (AssertionError, OSError, subprocess.CalledProcessError, ValueError) as exc:
+    except subprocess.CalledProcessError as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        if exc.stdout:
+            print(f"--- stdout ---\n{exc.stdout}", file=sys.stderr)
+        if exc.stderr:
+            print(f"--- stderr ---\n{exc.stderr}", file=sys.stderr)
+        sys.exit(1)
+    except (AssertionError, OSError, ValueError) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         sys.exit(1)

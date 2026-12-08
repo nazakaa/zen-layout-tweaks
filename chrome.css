@@ -4930,16 +4930,17 @@ zen-workspace > arrowscrollbox::part(scrollbox),
     flex: 0 0 100%;
     box-sizing: border-box;
     min-inline-size: 0;
-    align-items: center;
+    align-items: center !important;
     gap: 3px;
-    padding-inline-end: 30px;
+    padding-inline-end: 31px;
   }
 
   .findbar-textbox {
     flex: 1 1 0;
     min-inline-size: 0;
     block-size: 28px;
-    margin: 0;
+    margin: 0 !important;
+    margin-inline-end: 4px !important;
     padding: 0 8px !important;
     color: inherit !important;
     background: light-dark(rgb(255 255 255 / 82%), rgb(255 255 255 / 7%)) !important;
@@ -4969,11 +4970,11 @@ zen-workspace > arrowscrollbox::part(scrollbox),
 
   :is(.findbar-find-previous, .findbar-find-next, .findbar-closebutton) {
     flex: none;
-    align-items: center;
-    justify-content: center;
+    align-items: center !important;
+    justify-content: center !important;
     box-sizing: border-box;
-    inline-size: 27px !important;
-    block-size: 27px !important;
+    inline-size: 28px !important;
+    block-size: 28px !important;
     padding: 0 !important;
     margin: 0 !important;
     border: 0 !important;
@@ -4983,6 +4984,15 @@ zen-workspace > arrowscrollbox::part(scrollbox),
       background-color 130ms var(--zen-ease-standard),
       opacity 130ms var(--zen-ease-standard),
       scale 90ms var(--zen-ease-standard) !important;
+
+    > .toolbarbutton-text {
+      display: none !important;
+    }
+
+    > .toolbarbutton-icon {
+      margin: 0 !important;
+      padding: 0 !important;
+    }
 
     &[disabled] {
       opacity: 0.38;
@@ -5003,7 +5013,7 @@ zen-workspace > arrowscrollbox::part(scrollbox),
 
   > .findbar-closebutton {
     position: absolute;
-    inset-block-start: 7.5px;
+    inset-block-start: 7px;
     inset-inline-end: 7px;
   }
 

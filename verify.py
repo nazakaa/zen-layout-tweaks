@@ -469,6 +469,45 @@ def check_paint(docked, floating, contrasting):
     return errors
 
 
+def check_hide_toolbar(samples):
+    errors = []
+    before, collapsed = samples["before"], samples["collapsed"]
+    focused, after_blur, restored = samples["urlbarFocused"], samples["afterBlur"], samples["restored"]
+    if collapsed["wrapper"][3] > 1:
+        errors.append(f"Collapsed navbar wrapper height should be 0px, got {collapsed['wrapper'][3]:.1f}px.")
+    if collapsed["bookmarksDisplay"] != "none" and collapsed["bookmarks"][3] > 1:
+        errors.append(f"Bookmarks bar stayed visible when toolbar collapsed ({collapsed['bookmarks'][3]:.1f}px).")
+    if collapsed["windowButtonsDisplay"] != "none" and collapsed["windowButtons"][2] > 1:
+        errors.append("macOS window buttons stayed visible while toolbar was collapsed.")
+    if collapsed["page"][1] > 1 or collapsed["sidebar"][1] > 1:
+        errors.append(
+            f"Page ({collapsed['page'][1]:.1f}px) and sidebar ({collapsed['sidebar'][1]:.1f}px) should start at y = 0 when collapsed."
+        )
+    if abs(collapsed["page"][3] - collapsed["windowHeight"]) > 1:
+        errors.append(
+            f"Page should reclaim full window height ({collapsed['windowHeight']}px), got {collapsed['page'][3]:.1f}px."
+        )
+    if collapsed["toolbarVar"] != "0px":
+        errors.append(f"--zen-toolbar-height-with-bookmarks should be 0px when collapsed, got {collapsed['toolbarVar']!r}.")
+    if not focused["urlbarFocused"]:
+        errors.append("Focusing the URL bar (Cmd+L) failed while the toolbar was collapsed.")
+    if focused["urlbar"][3] < 28 or float(focused["urlbarOpacity"] or 0) < 0.9:
+        errors.append(
+            f"Focused URL bar was not visible while collapsed (h={focused['urlbar'][3]:.1f}px, opacity={focused['urlbarOpacity']})."
+        )
+    if maximum_delta(focused["page"], collapsed["page"]) > 1:
+        errors.append("Focusing the URL bar while collapsed shifted the page bounds.")
+    if after_blur["wrapper"][3] > 1:
+        errors.append(f"Navbar wrapper did not re-collapse after URL bar blur ({after_blur['wrapper'][3]:.1f}px).")
+    if samples.get("shortcut"):
+        sc = samples["shortcut"]
+        if sc["afterFirstToggle"] is not False or sc["afterSecondToggle"] is not True:
+            errors.append(f"Cmd+B AutoConfig toggle did not flip zen.layout.tweaks.hide-toolbar cleanly ({sc}).")
+    if maximum_delta(restored["page"], before["page"]) > 1 or maximum_delta(restored["toolbar"], before["toolbar"]) > 1:
+        errors.append("Restoring zen.layout.tweaks.hide-toolbar = false did not restore page/toolbar bounds.")
+    return errors
+
+
 def check_hover_rail_pointer(browser):
     errors = []
     samples = {}
@@ -583,6 +622,10 @@ def collect(browser, geometry, *, quick=False, revision=None):
         result["cases"]["hover-rail pointer traffic lights"] = pointer_samples
         result["errors"].extend(f"hover-rail pointer traffic lights: {error}" for error in pointer_errors)
         print("Checked hover-rail pointer traffic lights.", flush=True)
+        hide_toolbar_samples = browser.probe("hide-toolbar")
+        result["cases"]["hide-toolbar collapse"] = hide_toolbar_samples
+        result["errors"].extend(f"hide-toolbar collapse: {error}" for error in check_hide_toolbar(hide_toolbar_samples))
+        print("Checked hide-toolbar collapse.", flush=True)
     if quick:
         return result
     for theme, colors in THEMES.items():

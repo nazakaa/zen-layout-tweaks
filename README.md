@@ -58,6 +58,10 @@ To remove cleanly, run **`Uninstall-macOS.command`** (macOS) or **`Uninstall-Win
 
 Enable the boolean preference `zen.layout.tweaks.hover-rail = true` in `about:config` (keeps inline renaming and drag-to-split active). On macOS with the separate Zen Mouse Gestures AutoConfig installed, Zen's **Toggle Sidebar’s Width** shortcut also toggles between full width and the hover rail.
 
+### Optional: Collapsible Top Toolbar (`zen.layout.tweaks.hide-toolbar`)
+
+Enable `zen.layout.tweaks.hide-toolbar = true` in `about:config` to collapse the entire top strip (main toolbar + Bookmarks bar) and hide window controls for a full-bleed top edge while keeping `Cmd+L` address-bar focus working without shifting page bounds. On macOS with the AutoConfig script installed, `Cmd+B` toggles this pref directly.
+
 ---
 
 ## Development & Verification

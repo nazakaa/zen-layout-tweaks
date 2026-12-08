@@ -4,6 +4,7 @@
 
 :root {
   --zen-layout-docked-sidebar-width-toggle: 1;
+  --zen-layout-toolbar-toggle: 1;
 
   /* Motion choreography tokens (curves + sampled physical linear() springs) */
   --zen-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -5420,6 +5421,145 @@ panel toolbarseparator {
 ) toolbarseparator:not(.proton-zap) {
   margin-inline: 8px !important;
   border-color: var(--panel-separator-color);
+}
+
+/* ==========================================================================
+   Mod-Managed Top Toolbar Collapse (`zen.layout.tweaks.hide-toolbar`)
+   Collapses the full top strip (main toolbar + Bookmarks bar) and hides window
+   controls for a full-bleed top edge, while keeping `Cmd+L` address-bar entry
+   and toolbar popups usable without shifting page bounds.
+   ========================================================================== */
+@media -moz-pref("zen.layout.tweaks.hide-toolbar") {
+  #main-window:not([inDOMFullscreen="true"], [customizing], [zen-single-toolbar="true"], [popup-window]) {
+    --zen-toolbar-height-with-bookmarks: 0px !important;
+
+    .titlebar-buttonbox-container,
+    #navigator-toolbox > #zen-sidebar-top-buttons > .titlebar-buttonbox-container:not(.zen-library-window-buttons-clone) {
+      display: none !important;
+    }
+
+    #zen-appcontent-navbar-wrapper:not(
+      [has-popup-menu],
+      :has(#urlbar:is([focused], [open], [breakout-extend], [popover-open]))
+    ) {
+      height: 0 !important;
+      min-height: 0 !important;
+      max-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border-bottom: 0 !important;
+      overflow: clip !important;
+      pointer-events: none !important;
+
+      &::before {
+        display: none !important;
+      }
+
+      #zen-appcontent-navbar-container {
+        height: 0 !important;
+        min-height: 0 !important;
+        max-height: 0 !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+
+      #PersonalToolbar {
+        display: none !important;
+      }
+    }
+
+    /* Floating URL bar (`Cmd+L` in float / floating-on-type mode): keep row 1 at 0px
+       and allow the centered command-palette overlay to paint unclipped. */
+    #zen-appcontent-navbar-wrapper:not([has-popup-menu]):has(
+      #urlbar[zen-floating-urlbar="true"]:is([focused], [open], [breakout-extend], [popover-open])
+    ) {
+      height: 0 !important;
+      min-height: 0 !important;
+      max-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border-bottom: 0 !important;
+      overflow: visible !important;
+      pointer-events: none !important;
+
+      &::before {
+        display: none !important;
+      }
+
+      #zen-appcontent-navbar-container {
+        opacity: 1 !important;
+        pointer-events: none !important;
+      }
+
+      #PersonalToolbar {
+        display: none !important;
+      }
+
+      #nav-bar {
+        pointer-events: none !important;
+      }
+
+      #nav-bar > :not(#nav-bar-customization-target),
+      #nav-bar-customization-target > :not(#urlbar-container) {
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+
+      #urlbar[zen-floating-urlbar="true"] {
+        opacity: 1 !important;
+        pointer-events: auto !important;
+      }
+    }
+
+    /* Inline URL bar (`Cmd+L`) or open toolbar popup while collapsed: drop the 36px bar in
+       as an opaque overlay at the top edge so typing/popups work with zero page shift. */
+    #zen-appcontent-navbar-wrapper:is(
+      [has-popup-menu],
+      :has(#urlbar:not([zen-floating-urlbar="true"]):is([focused], [open], [breakout-extend], [popover-open]))
+    ) {
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      height: var(--zen-toolbar-height, 36px) !important;
+      min-height: var(--zen-toolbar-height, 36px) !important;
+      max-height: none !important;
+      z-index: 11 !important;
+      overflow: visible !important;
+      pointer-events: auto !important;
+      color-scheme: var(--toolbar-color-scheme, inherit) !important;
+      background-color: light-dark(rgb(245, 245, 247), rgb(32, 32, 32)) !important;
+      background-image: -moz-element(#zen-browser-background) !important;
+      background-position: left 0 top 0 !important;
+      background-repeat: no-repeat !important;
+      box-shadow: 0 8px 24px -8px light-dark(rgb(0 0 0 / 16%), rgb(0 0 0 / 42%)) !important;
+
+      #zen-appcontent-navbar-container {
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+      }
+
+      #PersonalToolbar {
+        display: none !important;
+      }
+
+      #nav-bar {
+        padding-inline: 11px !important;
+        pointer-events: auto !important;
+      }
+    }
+
+    #zen-toast-container {
+      top: var(--zen-toast-spacing, 10px) !important;
+    }
+
+    #zen-loading-progress-bar {
+      top: 0px !important;
+    }
+  }
 }
 
 @media (forced-colors: active) {

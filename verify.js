@@ -746,5 +746,75 @@ async (operation, ...args) => {
       await wait(150);
     }
   }
+  if (operation === "hide-toolbar") {
+    const wrapper = get("zen-appcontent-navbar-wrapper");
+    const bookmarksEl = get("PersonalToolbar");
+    const urlbarEl = get("urlbar");
+    const measureCollapsed = () => {
+      const btnBox = document.querySelector(".titlebar-buttonbox-container:not(.zen-library-window-buttons-clone)");
+      return {
+        wrapper: box(wrapper),
+        bookmarks: box(bookmarksEl),
+        bookmarksDisplay: bookmarksEl ? getComputedStyle(bookmarksEl).display : null,
+        windowButtons: box(btnBox),
+        windowButtonsDisplay: btnBox ? getComputedStyle(btnBox).display : null,
+        page: box(page),
+        sidebar: box(side),
+        windowHeight: window.innerHeight,
+        toolbarVar: getComputedStyle(root).getPropertyValue("--zen-toolbar-height-with-bookmarks").trim(),
+        urlbar: box(urlbarEl),
+        urlbarOpacity: urlbarEl ? getComputedStyle(urlbarEl).opacity : null,
+        urlbarFocused: Boolean(gURLBar?.focused),
+        pref: Services.prefs.getBoolPref("zen.layout.tweaks.hide-toolbar", false),
+      };
+    };
+    setHover(false);
+    side.removeAttribute("zen-user-show");
+    if (compact.preference) compact.toggle(true);
+    Services.prefs.setBoolPref("zen.view.sidebar-expanded", true);
+    Services.prefs.setBoolPref("zen.layout.tweaks.hover-rail", false);
+    Services.prefs.setBoolPref("zen.layout.tweaks.hide-toolbar", false);
+    Services.prefs.setCharPref("browser.toolbars.bookmarks.visibility", "always");
+    await wait(200);
+    const before = measure();
+    try {
+      Services.prefs.setBoolPref("zen.layout.tweaks.hide-toolbar", true);
+      await wait(180);
+      const collapsed = measureCollapsed();
+
+      gURLBar.focus();
+      await wait(180);
+      const urlbarFocused = measureCollapsed();
+
+      gURLBar.blur();
+      await wait(180);
+      const afterBlur = measureCollapsed();
+
+      let shortcut = null;
+      if (get("zen-mouse-gestures-keyset")) {
+        const keyEl =
+          get("zen-layout-toggle-toolbar") ||
+          get("viewBookmarksSidebarKb");
+        if (keyEl) {
+          keyEl.dispatchEvent(new CustomEvent("command", {bubbles: true}));
+          await wait(120);
+          const afterFirstToggle = Services.prefs.getBoolPref("zen.layout.tweaks.hide-toolbar", false);
+          keyEl.dispatchEvent(new CustomEvent("command", {bubbles: true}));
+          await wait(120);
+          const afterSecondToggle = Services.prefs.getBoolPref("zen.layout.tweaks.hide-toolbar", false);
+          shortcut = {keyId: keyEl.id, afterFirstToggle, afterSecondToggle};
+        }
+      }
+
+      Services.prefs.setBoolPref("zen.layout.tweaks.hide-toolbar", false);
+      await wait(180);
+      const restored = measure();
+      return {before, collapsed, urlbarFocused, afterBlur, shortcut, restored};
+    } finally {
+      gURLBar?.blur();
+      Services.prefs.setBoolPref("zen.layout.tweaks.hide-toolbar", false);
+      await wait(120);
+    }
+  }
   throw Error("Unknown layout check: " + operation);
 }

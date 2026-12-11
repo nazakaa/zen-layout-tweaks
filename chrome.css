@@ -822,6 +822,15 @@
           }
         }
 
+        &:has(#nav-bar-customization-target > :is(#zen-layout-dev-toolbar, #zen-layout-dev-portrait):not([hidden], [collapsed="true"]))
+          #nav-bar-customization-target > #urlbar-container {
+          width: min(720px, calc(100% - 580px)) !important;
+
+          @media (-moz-platform: windows) {
+            width: min(720px, calc(100% - 700px)) !important;
+          }
+        }
+
         /* While #urlbar-container is out of flow, push all post-urlbar controls to the right edge
            even when flexible toolbarsprings were removed from #nav-bar-customization-target. */
         #nav-bar-customization-target > toolbarspring:not(.titlebar-spacer) {
@@ -915,6 +924,70 @@
 
       &.webextension-browser-action:is(:hover, [open="true"]) .toolbarbutton-icon {
         filter: none;
+      }
+    }
+
+    #zen-layout-dev-portrait {
+      & > .toolbarbutton-text {
+        display: none !important;
+      }
+
+      & > .toolbarbutton-icon {
+        -moz-context-properties: fill, fill-opacity;
+        fill: currentColor;
+      }
+    }
+
+    #zen-layout-dev-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin: 0 !important;
+      padding: 0 !important;
+
+      & > .toolbarbutton-1 {
+        margin: 0 !important;
+
+        & > .toolbarbutton-text {
+          display: none !important;
+        }
+
+        & > .toolbarbutton-icon {
+          -moz-context-properties: fill, fill-opacity;
+          fill: currentColor;
+        }
+      }
+
+      & > .zen-layout-dev-toolbar-separator {
+        appearance: none;
+        min-width: 0 !important;
+        width: 1px !important;
+        height: 14px;
+        padding: 0 !important;
+        margin-inline: 4px !important;
+        border: 0 !important;
+        border-inline-start: 1px solid color-mix(in srgb, currentColor 18%, transparent) !important;
+        pointer-events: none;
+      }
+
+      &:has(+ #developer-button:not([hidden], [collapsed="true"])) > .zen-layout-dev-toolbar-end-separator {
+        display: none;
+      }
+    }
+
+    #nav-bar-customization-target > #zen-layout-dev-toolbar + #developer-button:not([hidden], [collapsed="true"]) {
+      margin-inline-end: 9px !important;
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset-inline-end: -5px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 1px;
+        height: 14px;
+        background: color-mix(in srgb, currentColor 18%, transparent);
+        pointer-events: none;
       }
     }
   }

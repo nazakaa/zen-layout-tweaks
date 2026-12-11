@@ -822,6 +822,36 @@
           }
         }
 
+        &:has(#nav-bar-customization-target > #zen-layout-dev-toolbar:not([hidden], [collapsed="true"]))
+          #nav-bar-customization-target > #urlbar-container {
+          width: min(720px, calc(100% - 580px)) !important;
+
+          @media (-moz-platform: windows) and (min-width: 1280px) {
+            width: min(720px, calc(100% - 860px)) !important;
+          }
+        }
+
+        @media (-moz-platform: windows) and (max-width: 1279px) {
+          &:has(#nav-bar-customization-target > #zen-layout-dev-toolbar:not([hidden], [collapsed="true"])) {
+            #nav-bar-customization-target > #urlbar-container {
+              position: static !important;
+              inset-inline: auto !important;
+              top: auto !important;
+              width: 100% !important;
+            }
+
+            #nav-bar-customization-target > toolbarspring:not(.titlebar-spacer) {
+              flex: 1 1 auto !important;
+              min-inline-size: 8px !important;
+              width: auto !important;
+            }
+
+            #nav-bar-customization-target > #urlbar-container ~ :not([hidden], [collapsed="true"], #vertical-spacer, toolbarspring, toolbartabstop) {
+              margin-inline-start: 0 !important;
+            }
+          }
+        }
+
         /* While #urlbar-container is out of flow, push all post-urlbar controls to the right edge
            even when flexible toolbarsprings were removed from #nav-bar-customization-target. */
         #nav-bar-customization-target > toolbarspring:not(.titlebar-spacer) {
@@ -915,6 +945,62 @@
 
       &.webextension-browser-action:is(:hover, [open="true"]) .toolbarbutton-icon {
         filter: none;
+      }
+    }
+
+    #zen-layout-dev-portrait > .toolbarbutton-text {
+      display: none !important;
+    }
+
+    #zen-layout-dev-toolbar:not([hidden], [collapsed="true"]) {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin-block: 0 !important;
+      margin-inline-end: 0 !important;
+      padding: 0 !important;
+
+      & > .toolbarbutton-1 {
+        margin: 0 !important;
+
+        & > .toolbarbutton-text {
+          display: none !important;
+        }
+      }
+
+      & > .zen-layout-dev-toolbar-separator {
+        appearance: none;
+        box-sizing: border-box;
+        min-width: 0 !important;
+        width: 0 !important;
+        height: 14px;
+        padding: 0 !important;
+        margin-inline: 4px !important;
+        border: 0 !important;
+        border-inline-start: 1px solid color-mix(in srgb, currentColor 18%, transparent) !important;
+        pointer-events: none;
+      }
+
+      &:has(+ #developer-button:not([hidden], [collapsed="true"])) > .zen-layout-dev-toolbar-end-separator {
+        display: none;
+      }
+    }
+
+    #nav-bar-customization-target
+      > #zen-layout-dev-toolbar:not([hidden], [collapsed="true"])
+      + #developer-button:not([hidden], [collapsed="true"]) {
+      margin-inline-end: 9px !important;
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset-inline-end: -5px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 0;
+        height: 14px;
+        border-inline-start: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+        pointer-events: none;
       }
     }
   }
@@ -5570,6 +5656,11 @@ panel toolbarseparator {
       top: 0px !important;
     }
   }
+}
+
+:is(#zen-layout-dev-portrait, #zen-layout-dev-toolbar > .toolbarbutton-1) > .toolbarbutton-icon {
+  -moz-context-properties: fill, fill-opacity;
+  fill: currentColor;
 }
 
 @media (forced-colors: active) {

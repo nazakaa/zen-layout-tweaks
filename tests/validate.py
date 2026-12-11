@@ -108,8 +108,15 @@ def check_installers_static():
     node = shutil.which("node")
     if node:
         subprocess.run([node, "--check", str(ROOT / "installers" / "install-macos.js")], check=True)
-        verify_js = (ROOT / "verify.js").read_text(encoding="utf-8")
-        subprocess.run([node, "-e", "new Function('return (' + process.argv[1] + ')')", verify_js], check=True)
+        subprocess.run(
+            [
+                node,
+                "-e",
+                "const fs = require('fs'); new Function('return (' + fs.readFileSync(process.argv[1], 'utf8') + ')')",
+                str(ROOT / "verify.js"),
+            ],
+            check=True,
+        )
         print("OK  JavaScript syntax (install-macos.js, verify.js)")
 
     pwsh = shutil.which("pwsh") or (shutil.which("powershell") if sys.platform == "win32" else None)

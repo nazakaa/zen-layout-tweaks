@@ -601,10 +601,29 @@ async (operation, ...args) => {
       }
       root.setAttribute("inDOMFullscreen", "true");
       let domFullscreenButtons = [0, 0, 0, 0];
+      let domFullscreenWarningBox = [0, 0, 0, 0];
+      let domFullscreenWarningDisplay = null;
+      const fsWarning = get("fullscreen-warning");
       try {
         const btn = gZenVerticalTabsManager.actualWindowButtons?.querySelector(".titlebar-buttonbox");
         domFullscreenButtons = btn ? box(btn) : [0, 0, 0, 0];
+        if (fsWarning) {
+          fsWarning.removeAttribute("hidden");
+          try {
+            fsWarning.showPopover?.();
+          } catch (e) {}
+          fsWarning.setAttribute("onscreen", "");
+          domFullscreenWarningBox = box(fsWarning);
+          domFullscreenWarningDisplay = getComputedStyle(fsWarning).display;
+        }
       } finally {
+        if (fsWarning) {
+          fsWarning.removeAttribute("onscreen");
+          try {
+            fsWarning.hidePopover?.();
+          } catch (e) {}
+          fsWarning.setAttribute("hidden", "");
+        }
         root.removeAttribute("inDOMFullscreen");
       }
       if (hoverRail) {
@@ -723,6 +742,8 @@ async (operation, ...args) => {
         trafficHoverEssentialsWidth,
         trafficLeaveSidebarWidth,
         domFullscreenButtons,
+        domFullscreenWarningBox,
+        domFullscreenWarningDisplay,
         hovered,
         hoveredIcon,
         tabRename,

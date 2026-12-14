@@ -421,6 +421,11 @@ def check_renames(samples, hover_rail):
     errors.extend(check_window_buttons(hovered, "Hovered"))
     if max(samples.get("domFullscreenButtons", [0, 0, 0, 0])[2:]) > 0.5:
         errors.append("DOM fullscreen [inDOMFullscreen] did not hide macOS window buttons.")
+    if samples.get("domFullscreenWarningDisplay") != "none" or max(samples.get("domFullscreenWarningBox", [0, 0, 0, 0])[2:]) > 0.5:
+        errors.append(
+            f"DOM fullscreen #fullscreen-warning banner remained visible "
+            f"(display={samples.get('domFullscreenWarningDisplay')!r}, box={samples.get('domFullscreenWarningBox')})."
+        )
     if tab_r["menuHidden"]:
         errors.append("Tab context menu hid 'Edit Title' (context_zen-edit-tab-title).")
     if not tab_r["renamingAttr"] or not tab_r["activeIsInput"] or tab_r["inputBox"][2] < 80 or abs(tab_r["inputBox"][3] - 24) > 1:

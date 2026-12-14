@@ -110,6 +110,8 @@ git show HEAD:chrome.css > /tmp/zen-layout-before.css
 
 ## Verification Checklist Before Finishing a Change
 
+Follow [`.agents/skills/zen-layout-verify/SKILL.md`](.agents/skills/zen-layout-verify/SKILL.md) for the tiered verification & deploy workflow. Key gates:
+
 1. Run `python3 tests/validate.py` (always — verifies CSS braces, JSON, Python/JS/shell syntax, export packaging, and OS-native installer round-trip).
 2. If you modified `chrome.css`, `userContent.css`, `verify.py`, or `verify.js` on macOS with Zen Browser installed:
    - Run `./zen-layout check --quick` for any CSS/layout edit.

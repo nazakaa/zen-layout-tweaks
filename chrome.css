@@ -5337,6 +5337,11 @@ zen-workspace > arrowscrollbox::part(scrollbox),
   }
 }
 
+/* Hide the DOM fullscreen "<domain> is now full screen" warning banner. */
+#fullscreen-warning {
+  display: none !important;
+}
+
 /* Arrow panels, site/permission popups, folder list, and browser-rendered menus share the same surface. */
 panel[type="arrow"]:not(#confirmation-hint),
 menupopup:is(.toolbar-menupopup, .toolbar-menupopup menupopup, [nonnative]) {

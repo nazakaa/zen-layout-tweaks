@@ -160,6 +160,19 @@ def check_no_personal_paths():
     print("OK  No hardcoded personal paths")
 
 
+def customization_state(prefs_path):
+    text = prefs_path.read_text(encoding="utf-8")
+    match = re.search(
+        r'user_pref\(\s*"browser\.uiCustomization\.state"\s*,\s*"((?:\\.|[^"\\])*)"\s*\)\s*;',
+        text,
+    )
+    assert match, "browser.uiCustomization.state missing from prefs.js"
+    raw = match.group(1).encode("utf-8").decode("unicode_escape")
+    state = json.loads(raw)
+    assert isinstance(state["placements"]["nav-bar"], list)
+    return state
+
+
 def seed_mock_profile(prof):
     other_mod = prof / "chrome" / "zen-themes" / "other-mod-123"
     other_mod.mkdir(parents=True)
@@ -181,7 +194,19 @@ def seed_mock_profile(prof):
         encoding="utf-8",
     )
     (prof / "user.js").write_text('user_pref("custom.user.pref", true);\n', encoding="utf-8")
-    (prof / "prefs.js").write_text('user_pref("zen.view.use-single-toolbar", true);\n', encoding="utf-8")
+    state = {
+        "placements": {
+            "nav-bar": ["back-button", "urlbar-container", "unified-extensions-button"],
+            "toolbar-menubar": ["menubar-items"],
+        },
+        "seen": ["developer-button"],
+    }
+    encoded = json.dumps(state, separators=(",", ":")).replace("\\", "\\\\").replace('"', '\\"')
+    (prof / "prefs.js").write_text(
+        'user_pref("zen.view.use-single-toolbar", true);\n'
+        f'user_pref("browser.uiCustomization.state", "{encoded}");\n',
+        encoding="utf-8",
+    )
 
 
 def assert_installed_state(prof, bundle, mod_id, *, expect_in_titlebar):
@@ -199,6 +224,19 @@ def assert_installed_state(prof, bundle, mod_id, *, expect_in_titlebar):
     assert ujs.count("BEGIN zen-layout-tweaks") == 1, "Duplicate managed block in user.js"
     if expect_in_titlebar:
         assert 'user_pref("browser.tabs.inTitlebar", 2);' in ujs
+    for pref in (
+        'user_pref("zen.view.use-single-toolbar", false);',
+        'user_pref("zen.urlbar.behavior", "normal");',
+        'user_pref("zen.view.compact.enable-at-startup", false);',
+        'user_pref("zen.theme.content-element-separation", 0);',
+    ):
+        assert pref in ujs, f"Managed layout pref missing: {pref}"
+    state = customization_state(prof / "prefs.js")
+    navbar = state["placements"]["nav-bar"]
+    assert navbar.index("developer-button") == navbar.index("unified-extensions-button") - 1
+    assert "back-button" in navbar and "urlbar-container" in navbar
+    assert navbar.count("developer-button") == 1
+    assert state["placements"]["toolbar-menubar"] == ["menubar-items"]
     backups = list((prof / "chrome" / ".zen-layout-tweaks-backups").glob("*"))
     assert backups, "Expected profile backup to be created"
 
@@ -213,6 +251,7 @@ def assert_uninstalled_state(prof, mod_id):
     assert not (prof / "chrome" / "userContent.css").exists()
     ujs = (prof / "user.js").read_text(encoding="utf-8")
     assert ujs.strip() == 'user_pref("custom.user.pref", true);', f"Unexpected user.js after uninstall: {ujs!r}"
+    assert customization_state(prof / "prefs.js")["placements"]["nav-bar"].count("developer-button") == 1
 
 
 def check_export_and_native_installer(meta):
@@ -307,13 +346,13 @@ def check_export_and_native_installer(meta):
                 capture_output=True, text=True, check=True,
             )
             assert "Single Toolbar mode is currently enabled" in res.stdout
-            assert_installed_state(prof, bundle, mod_id, expect_in_titlebar=False)
+            assert_installed_state(prof, bundle, mod_id, expect_in_titlebar=True)
             # Idempotent re-install
             subprocess.run(
                 [ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-ProfilePath", str(prof), "-Force"],
                 capture_output=True, text=True, check=True,
             )
-            assert_installed_state(prof, bundle, mod_id, expect_in_titlebar=False)
+            assert_installed_state(prof, bundle, mod_id, expect_in_titlebar=True)
             # Clean uninstall
             subprocess.run(
                 [ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-ProfilePath", str(prof), "-Uninstall", "-Force"],

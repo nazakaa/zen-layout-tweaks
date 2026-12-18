@@ -38,8 +38,14 @@ $UserJsBegin = '/* BEGIN zen-layout-tweaks */'
 $UserJsEnd = '/* END zen-layout-tweaks */'
 $ManagedUserJs = @(
     $UserJsBegin
+    'user_pref("browser.tabs.inTitlebar", 2);'
     'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);'
+    'user_pref("zen.view.use-single-toolbar", false);'
     'user_pref("zen.view.sidebar-expanded", true);'
+    'user_pref("zen.urlbar.behavior", "normal");'
+    'user_pref("zen.view.compact.enable-at-startup", false);'
+    'user_pref("zen.view.compact.should-enable-at-startup", false);'
+    'user_pref("zen.theme.content-element-separation", 0);'
     $UserJsEnd
 ) -join "`n"
 
@@ -317,6 +323,103 @@ function Rebuild-ZenThemesCss {
     Write-Utf8NoBom -Path $outPath -Content $sb.ToString()
 }
 
+function Unescape-UserPrefString {
+    param([Parameter(Mandatory)][string]$Value)
+    $builder = New-Object System.Text.StringBuilder
+    for ($i = 0; $i -lt $Value.Length; $i++) {
+        if ($Value[$i] -eq [char]92 -and ($i + 1) -lt $Value.Length) {
+            $next = $Value[$i + 1]
+            if ($next -eq [char]92 -or $next -eq [char]34) {
+                [void]$builder.Append($next)
+                $i++
+                continue
+            }
+            if ($next -eq [char]110) {
+                [void]$builder.Append([char]10)
+                $i++
+                continue
+            }
+            if ($next -eq [char]114) {
+                [void]$builder.Append([char]13)
+                $i++
+                continue
+            }
+        }
+        [void]$builder.Append($Value[$i])
+    }
+    return $builder.ToString()
+}
+
+function Escape-UserPrefString {
+    param([Parameter(Mandatory)][string]$Value)
+    return ($Value.Replace('\', '\\').Replace('"', '\"').Replace("`r", '\r').Replace("`n", '\n'))
+}
+
+function Insert-DeveloperButton {
+    param([Parameter(Mandatory)][string]$JsonText)
+    $keyAt = $JsonText.IndexOf('"nav-bar"')
+    if ($keyAt -lt 0) { return $null }
+    $bracket = $JsonText.IndexOf('[', $keyAt + 9)
+    if ($bracket -lt 0) { return $null }
+    $depth = 0
+    $inString = $false
+    $escaped = $false
+    $end = -1
+    for ($i = $bracket; $i -lt $JsonText.Length; $i++) {
+        $ch = $JsonText[$i]
+        if ($inString) {
+            if ($escaped) { $escaped = $false; continue }
+            if ($ch -eq [char]92) { $escaped = $true; continue }
+            if ($ch -eq [char]34) { $inString = $false }
+            continue
+        }
+        if ($ch -eq [char]34) { $inString = $true; continue }
+        if ($ch -eq [char]91) { $depth++ }
+        elseif ($ch -eq [char]93) {
+            $depth--
+            if ($depth -eq 0) { $end = $i; break }
+        }
+    }
+    if ($end -lt 0) { return $null }
+    $arrayText = $JsonText.Substring($bracket, $end - $bracket + 1)
+    $parsed = $arrayText | ConvertFrom-Json
+    if ($null -eq $parsed) { $items = @() } else { $items = @($parsed) }
+    if ($items -contains 'developer-button') { return $null }
+    $at = [array]::IndexOf($items, 'unified-extensions-button')
+    $next = New-Object System.Collections.Generic.List[string]
+    if ($at -lt 0) {
+        foreach ($item in $items) { [void]$next.Add([string]$item) }
+        [void]$next.Add('developer-button')
+    } else {
+        for ($i = 0; $i -lt $items.Length; $i++) {
+            if ($i -eq $at) { [void]$next.Add('developer-button') }
+            [void]$next.Add([string]$items[$i])
+        }
+    }
+    $encoded = ($next | ForEach-Object { '"' + $_.Replace('\', '\\').Replace('"', '\"') + '"' }) -join ','
+    return $JsonText.Substring(0, $bracket) + '[' + $encoded + ']' + $JsonText.Substring($end + 1)
+}
+
+function Update-CustomizationText {
+    param([Parameter(Mandatory)][string]$Text)
+    $pattern = '(?m)^(\s*user_pref\(\s*"browser\.uiCustomization\.state"\s*,\s*")((?:\\.|[^"\\])*)("\s*\)\s*;)'
+    $match = [regex]::Match($Text, $pattern)
+    if (-not $match.Success) { return $null }
+    $nextJson = Insert-DeveloperButton -JsonText (Unescape-UserPrefString -Value $match.Groups[2].Value)
+    if ($null -eq $nextJson) { return $null }
+    return $Text.Substring(0, $match.Index) + $match.Groups[1].Value + (Escape-UserPrefString -Value $nextJson) + $match.Groups[3].Value + $Text.Substring($match.Index + $match.Length)
+}
+
+function Add-DeveloperButtonToFile {
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+    $current = Read-Utf8Text -Path $Path
+    $next = Update-CustomizationText -Text $current
+    if ($null -eq $next -or $next -eq $current) { return $false }
+    Write-Utf8NoBom -Path $Path -Content $next
+    return $true
+}
+
 function Update-UserJs {
     param(
         [Parameter(Mandatory)][string]$UserJsPath,
@@ -465,6 +568,12 @@ Write-Utf8NoBom -Path $registryPath -Content (($registry | ConvertTo-Json -Depth
 Rebuild-ZenThemesCss -TargetProfile $targetProfile -Registry $registry
 Update-UserJs -UserJsPath $userJsTarget
 
+$prefsJsPath = Join-Path $targetProfile 'prefs.js'
+$backedUp = (Backup-IfExists -SourceFile $prefsJsPath -BackupDir $backupDir -BackupName 'prefs.js') -or $backedUp
+$placedInPrefs = Add-DeveloperButtonToFile -Path $prefsJsPath
+$placedInUserJs = Add-DeveloperButtonToFile -Path $userJsTarget
+$placedDevtools = $placedInPrefs -or $placedInUserJs
+
 Write-Host ''
 Write-Host 'Zen Layout Tweaks installed successfully!' -ForegroundColor Green
 Write-Host "  Mod folder:     $modDir"
@@ -474,18 +583,20 @@ if ($installedUserContent) {
     Write-Host "  New Tab CSS:    $userContentTarget"
 }
 Write-Host "  Preferences:    $userJsTarget"
+if ($placedDevtools) {
+    Write-Host '  DevTools button: placed on the toolbar'
+}
 if ($backedUp) {
     Write-Host "  Backup saved:   $backupDir" -ForegroundColor DarkGray
 }
 
 # Check prefs.js for any conflicting Zen settings and inform the user.
-$prefsJsPath = Join-Path $targetProfile 'prefs.js'
 if (Test-Path -LiteralPath $prefsJsPath -PathType Leaf) {
     $prefsText = Read-Utf8Text -Path $prefsJsPath
     if ($prefsText -match '(?m)^\s*user_pref\(\s*"zen\.view\.use-single-toolbar"\s*,\s*true\s*\)\s*;') {
         Write-Host ''
-        Write-Host 'Note: Single Toolbar mode is currently enabled in this profile.' -ForegroundColor Yellow
-        Write-Host 'Switch to Multiple Toolbars in Settings -> Look and Feel for Zen Layout Tweaks to activate.'
+        Write-Host 'Note: Single Toolbar mode is currently enabled in prefs.js.' -ForegroundColor Yellow
+        Write-Host 'user.js will switch this profile to Multiple Toolbars on next launch.'
     }
     if ($prefsText -match '(?m)^\s*user_pref\(\s*"browser\.tabs\.inTitlebar"\s*,\s*0\s*\)\s*;') {
         Write-Host ''

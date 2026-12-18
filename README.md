@@ -50,7 +50,8 @@ What the installer does automatically:
 2. Backs up existing profile files before changing anything.
 3. Installs `chrome.css` into `<profile>/chrome/zen-themes/a54d5a88-64a6-44c3-b97d-71b713295c11/`.
 4. Merges the mod into `<profile>/zen-themes.json` without disturbing other Zen Mods and rebuilds `<profile>/chrome/zen-themes.css` so changes apply immediately on launch.
-5. Installs `<profile>/chrome/userContent.css` (pass `--skip-user-content` / `-SkipUserContent` to skip) and configures `<profile>/user.js`.
+5. Installs `<profile>/chrome/userContent.css` (pass `--skip-user-content` / `-SkipUserContent` to skip) and configures `<profile>/user.js` for Multiple Toolbars, the normal URL bar, and the other layout prefs.
+6. Places Firefox's DevTools button on the navbar when that toolbar layout already exists. Other navbar buttons stay put. Uninstall leaves the button.
 
 To remove cleanly, run **`Uninstall-macOS.command`** (macOS) or **`Uninstall-Windows.bat`** (Windows).
 

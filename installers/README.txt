@@ -34,7 +34,11 @@ What the Installer Does
 - Copies chrome.css (and optional preferences.json) into chrome/zen-themes/.
 - Merges the mod into zen-themes.json without disturbing other Zen Mods.
 - Rebuilds chrome/zen-themes.css so the mod is active on the very first launch.
-- Installs chrome/userContent.css for New Tab styling and updates user.js.
+- Installs chrome/userContent.css for New Tab styling and updates user.js
+  (Multiple Toolbars, normal URL bar, and the other layout prefs).
+- Places the built-in DevTools button on the navbar when a toolbar layout
+  already exists. Other navbar buttons are left in place. Uninstall does
+  not remove the button.
 
 Recommended Zen Settings
 ------------------------

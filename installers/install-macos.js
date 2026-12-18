@@ -11,7 +11,12 @@ const MANAGED_USER_JS = [
   USER_JS_BEGIN,
   'user_pref("browser.tabs.inTitlebar", 2);',
   'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);',
+  'user_pref("zen.view.use-single-toolbar", false);',
   'user_pref("zen.view.sidebar-expanded", true);',
+  'user_pref("zen.urlbar.behavior", "normal");',
+  'user_pref("zen.view.compact.enable-at-startup", false);',
+  'user_pref("zen.view.compact.should-enable-at-startup", false);',
+  'user_pref("zen.theme.content-element-separation", 0);',
   USER_JS_END,
 ].join("\n");
 
@@ -344,6 +349,108 @@ function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function unescapeUserPrefString(raw) {
+  let out = "";
+  for (let i = 0; i < raw.length; i++) {
+    if (raw.charAt(i) === "\\" && i + 1 < raw.length) {
+      const next = raw.charAt(i + 1);
+      if (next === "\\" || next === '"') {
+        out += next;
+        i++;
+        continue;
+      }
+      if (next === "n") {
+        out += "\n";
+        i++;
+        continue;
+      }
+      if (next === "r") {
+        out += "\r";
+        i++;
+        continue;
+      }
+    }
+    out += raw.charAt(i);
+  }
+  return out;
+}
+
+function escapeUserPrefString(value) {
+  return String(value)
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, "\\r")
+    .replace(/\n/g, "\\n");
+}
+
+function insertDeveloperButton(jsonText) {
+  const keyAt = jsonText.indexOf('"nav-bar"');
+  if (keyAt < 0) return null;
+  const bracket = jsonText.indexOf("[", keyAt + 9);
+  if (bracket < 0) return null;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  let end = -1;
+  for (let i = bracket; i < jsonText.length; i++) {
+    const ch = jsonText.charAt(i);
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escaped = true;
+        continue;
+      }
+      if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      continue;
+    }
+    if (ch === "[") depth++;
+    else if (ch === "]") {
+      depth--;
+      if (depth === 0) {
+        end = i;
+        break;
+      }
+    }
+  }
+  if (end < 0) return null;
+  let items;
+  try {
+    items = JSON.parse(jsonText.slice(bracket, end + 1));
+  } catch (err) {
+    return null;
+  }
+  if (!Array.isArray(items) || items.indexOf("developer-button") !== -1) return null;
+  const at = items.indexOf("unified-extensions-button");
+  if (at === -1) items.push("developer-button");
+  else items.splice(at, 0, "developer-button");
+  return jsonText.slice(0, bracket) + JSON.stringify(items) + jsonText.slice(end + 1);
+}
+
+function patchCustomizationText(text) {
+  const pattern = /^(\s*user_pref\(\s*"browser\.uiCustomization\.state"\s*,\s*")((?:\\.|[^"\\])*)("\s*\)\s*;)/m;
+  const match = pattern.exec(text);
+  if (!match) return null;
+  const nextJson = insertDeveloperButton(unescapeUserPrefString(match[2]));
+  if (nextJson === null) return null;
+  return text.slice(0, match.index) + match[1] + escapeUserPrefString(nextJson) + match[3] + text.slice(match.index + match[0].length);
+}
+
+function placeDeveloperButton(filePath) {
+  if (!existsFile(filePath)) return false;
+  const current = readUtf8(filePath);
+  const next = patchCustomizationText(current);
+  if (next === null || next === current) return false;
+  writeUtf8(filePath, next);
+  return true;
+}
+
 function updateUserJs(userJsPath, removeOnly) {
   const existing = existsFile(userJsPath) ? readUtf8(userJsPath) : "";
   const pattern = new RegExp(
@@ -520,6 +627,10 @@ function run(argv) {
     rebuildZenThemesCss(targetProfile, registry);
     updateUserJs(userJsTarget, false);
 
+    const prefsJsPath = joinPath(targetProfile, "prefs.js");
+    backedUp = backupIfExists(prefsJsPath, backupDir, "prefs.js") || backedUp;
+    const placedDevtools = placeDeveloperButton(prefsJsPath) | placeDeveloperButton(userJsTarget);
+
     println("");
     println("Zen Layout Tweaks installed successfully!");
     println("  Mod folder:     " + modDir);
@@ -527,15 +638,15 @@ function run(argv) {
     println("  Combined CSS:   " + zenThemesCssPath);
     if (installedUserContent) println("  New Tab CSS:    " + userContentTarget);
     println("  Preferences:    " + userJsTarget);
+    if (placedDevtools) println("  DevTools button: placed on the toolbar");
     if (backedUp) println("  Backup saved:   " + backupDir);
 
-    const prefsJsPath = joinPath(targetProfile, "prefs.js");
     if (existsFile(prefsJsPath)) {
       const prefsText = readUtf8(prefsJsPath);
       if (/^\s*user_pref\(\s*"zen\.view\.use-single-toolbar"\s*,\s*true\s*\)\s*;/m.test(prefsText)) {
         println("");
-        println("Note: Single Toolbar mode is currently enabled in this profile.");
-        println("Switch to Multiple Toolbars in Settings -> Look and Feel for Zen Layout Tweaks to activate.");
+        println("Note: Single Toolbar mode is currently enabled in prefs.js.");
+        println("user.js will switch this profile to Multiple Toolbars on next launch.");
       }
     }
 
